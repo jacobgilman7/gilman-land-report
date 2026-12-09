@@ -147,12 +147,23 @@ addEventListener('hashchange',route);
 function showLogin(msg){$('app').hidden=true;$('v-login').hidden=false;if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true}}
 function start(){if(started)return;started=true;$('v-login').hidden=true;$('app').hidden=false;route();resetSit();loadAll().then(flush);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()})}
-$('lgf').addEventListener('submit',async e=>{e.preventDefault();const em=$('email').value.trim();if(!em){toast('Enter your email');return}$('lgStatus').textContent='Sending…';
+function loginErr(er){const m=((er&&(er.code||''))+' '+(er&&er.message||'')).toLowerCase();
+ if(er&&er.status===429||/rate|security purposes|seconds/.test(m))return "Supabase only sends a few sign-in emails an hour, so that one didn't go out. Try again a little later, or use a code you already have.";
+ if(/signup|not allowed|not found|otp_disabled/.test(m))return "That email isn't invited yet. Invite it in Supabase under Authentication, then Users.";
+ if(/expired|invalid|token/.test(m))return "That code didn't work. Codes expire after an hour, and only the newest one works.";
+ return "Something went wrong: "+(er&&er.message||'check your signal')+'.'}
+function showCode(em){$('lgf').hidden=true;$('cdf').hidden=false;$('loginMsg').textContent='Enter the code we emailed to '+em+'.';$('code').focus()}
+$('lgf').addEventListener('submit',async e=>{e.preventDefault();const em=$('email').value.trim();if(!em){toast('Enter your email');return}$('lgStatus').textContent='Sending…';ls.set('email',em);
  const r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
- $('lgStatus').textContent=r.error?"That email isn't on the invite list yet, or the link couldn't be sent. Try again in a minute.":'Check your email and tap the sign-in link on this phone.'});
+ if(r.error){console.error(r.error);$('lgStatus').textContent=loginErr(r.error);$('cdHave').hidden=/invited/.test($('lgStatus').textContent);return}
+ $('lgStatus').textContent='';showCode(em)});
+$('cdf').addEventListener('submit',async e=>{e.preventDefault();const em=ls.get('email'),tk=$('code').value.replace(/\D/g,'');if(!tk){toast('Enter the code');return}$('lgStatus').textContent='Checking…';
+ const r=await sb.auth.verifyOtp({email:em,token:tk,type:'email'});if(r.error){console.error(r.error);$('lgStatus').textContent=loginErr(r.error);return}$('lgStatus').textContent=''});
+$('cdBack').addEventListener('click',()=>{$('cdf').hidden=true;$('lgf').hidden=false;$('lgStatus').textContent='';$('cdHave').hidden=true});
+$('cdHave').addEventListener('click',()=>{const em=$('email').value.trim()||ls.get('email');if(!em){toast('Enter your email');return}ls.set('email',em);$('lgStatus').textContent='';$('cdHave').hidden=true;showCode(em)});
 sky();setInterval(sky,60000);syncLine();
 if(!C.supabaseUrl||!C.supabaseAnonKey||!window.supabase){showLogin("Setup isn't finished yet: the app's Supabase address and key still need to be added.")}
-else{sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);
+else{sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'glr.auth'}});$('email').value=ls.get('email','');
  sb.auth.onAuthStateChange((ev,s)=>{if(s)start()});
  sb.auth.getSession().then(({data})=>{if(data.session)start();else showLogin()})}
 }

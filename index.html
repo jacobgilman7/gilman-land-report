@@ -23,10 +23,13 @@
 
 <section class="band login" id="v-login" hidden>
  <h2>Sign in</h2>
- <p id="loginMsg">Enter the email address you were invited with. We'll email you a sign-in link.</p>
+ <p id="loginMsg">Enter the email address you were invited with. We'll email you a sign-in code. You only do this once per phone.</p>
  <form id="lgf" novalidate><label>Email<input id="email" type="email" autocomplete="email"></label>
- <button class="go" type="submit">Email me a sign-in link</button></form>
+ <button class="go" type="submit">Email me a code</button></form>
+ <form id="cdf" novalidate hidden><label>Code from the email<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+ <button class="go" type="submit">Sign in</button> <button type="button" id="cdBack">Use a different email</button></form>
  <p class="hint" id="lgStatus" aria-live="polite"></p>
+ <button type="button" id="cdHave" hidden>I already have a code</button>
 </section>
 
 <div id="app" hidden>
