@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1e3a2b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Land Report">
+<title>Gilman Land Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="sky">
+ <div class="top"><h1>Gilman Land Report</h1><small id="sync"></small></div>
+ <div class="now">
+  <svg id="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg>
+  <div><div class="big" id="sunLine">&nbsp;</div>
+   <div class="facts">
+    <div><span>Moon</span><b id="fPhase">–</b></div><div><span>Lit</span><b id="fLit">–</b></div>
+    <div><span>Moonrise</span><b id="fRise">–</b></div><div><span>Moonset</span><b id="fSet">–</b></div>
+    <div><span>Moon overhead</span><b id="fOver">–</b></div><div><span>Moon now</span><b id="fUp">–</b></div>
+    <div><span>Sunrise</span><b id="fSunr">–</b></div><div><span>Sunset</span><b id="fSuns">–</b></div>
+   </div></div>
+ </div>
+</header>
+
+<section class="band login" id="v-login" hidden>
+ <h2>Sign in</h2>
+ <p id="loginMsg">Enter the email address you were invited with. We'll email you a sign-in link.</p>
+ <form id="lgf" novalidate><label>Email<input id="email" type="email" autocomplete="email"></label>
+ <button class="go" type="submit">Email me a sign-in link</button></form>
+ <p class="hint" id="lgStatus" aria-live="polite"></p>
+</section>
+
+<div id="app" hidden>
+<nav class="nav" aria-label="Sections"><a href="#photo">Add photo</a><a href="#sit">Stand sit</a><a href="#history">History</a><a href="#plots">Food plots</a><a href="#setup">Setup</a></nav>
+<main>
+<section class="view band" id="v-photo">
+ <h2>Add a camera photo</h2>
+ <form id="pf" novalidate>
+  <label>Photo<input id="pFile" type="file" accept="image/*"></label>
+  <div class="photo" id="pPrev" hidden></div>
+  <div class="grid" style="margin-top:12px">
+   <label>Camera<select id="pCamera"></select></label>
+   <label>Time on the photo<input id="pWhen" type="datetime-local"></label>
+  </div>
+  <p class="hint" id="pWhenHint"></p>
+  <div class="grid" id="pSeen"></div>
+  <label style="margin-top:12px">Short note<input id="pNote" maxlength="140" placeholder="Optional"></label>
+  <button class="go" type="submit" id="pGo">Save photo</button>
+  <p class="hint" id="pSaved" aria-live="polite"></p>
+ </form>
+</section>
+
+<section class="view band" id="v-sit">
+ <h2>Log a stand sit</h2>
+ <form id="sf" novalidate>
+  <div class="grid">
+   <label>Hunter<select id="sHunter"></select></label>
+   <label>Stand<select id="sStand"></select></label>
+   <label>Time<input id="sWhen" type="datetime-local"></label>
+   <label>Wind at your stand<select id="sWind"></select></label>
+   <label class="chk full"><input type="checkbox" id="sNone"> Sat here, saw nothing</label>
+  </div>
+  <div class="grid" id="sSeen"></div>
+  <label style="margin-top:12px">Short note<input id="sNote" maxlength="140" placeholder="Optional"></label>
+  <button class="go" type="submit">Save sit</button>
+  <p class="hint" id="sSaved" aria-live="polite"></p>
+ </form>
+</section>
+
+<section class="view band" id="v-history">
+ <h2>History</h2>
+ <div class="filters"><label>Camera or stand<select id="fWhere"></select></label><label>Animal<select id="fAnimal"></select></label><label>Animal name<select id="fName"></select></label></div>
+ <p class="hint" id="hCount"></p>
+ <ul class="list" id="hist"></ul>
+ <p><button type="button" id="more" hidden>Show more</button> <button type="button" id="fillWx">Fill in missing weather</button> <span class="hint" id="fillMsg"></span></p>
+</section>
+
+<section class="view band" id="v-plots">
+ <h2>Food plots</h2>
+ <form id="plf" novalidate><div class="grid">
+  <label>Plot<select id="plPlot"></select></label>
+  <label>Planted<select id="plCrop"></select></label>
+  <label class="full">Planting date<input id="plDate" type="date"></label>
+ </div><button class="go" type="submit">Add planting</button></form>
+ <div class="plots" id="plotCards"></div>
+</section>
+
+<section class="view band" id="v-setup">
+ <h2>Cameras</h2><ul class="tags" id="l-camera"></ul>
+ <div class="addrow"><input id="a-camera" maxlength="40" placeholder="New camera name"><button type="button" data-add="camera">Add</button></div>
+ <h2 style="margin-top:24px">Stands</h2><ul class="tags" id="l-stand"></ul>
+ <div class="addrow"><input id="a-stand" maxlength="40" placeholder="New stand name"><button type="button" data-add="stand">Add</button></div>
+ <h2 style="margin-top:24px">Animal names</h2><ul class="tags" id="l-name"></ul>
+ <p class="hint">Add a name while logging: under Animal name, pick "Add a new name".</p>
+ <h2 style="margin-top:24px">Land location</h2>
+ <p class="hint" id="landNow"></p>
+ <form id="lf" novalidate><div class="grid">
+  <label>Latitude<input id="lat" inputmode="decimal" placeholder="44.40"></label>
+  <label>Longitude<input id="lng" inputmode="decimal" placeholder="-89.80"></label>
+ </div><button type="submit" style="margin-top:12px">Save location</button></form>
+ <p style="margin-top:24px"><button type="button" id="signout">Sign out</button></p>
+</section>
+</main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+<script src="config.js"></script>
+<script src="astro.js"></script>
+<script src="app.js"></script>
+</body></html>
