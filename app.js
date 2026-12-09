@@ -144,26 +144,30 @@ $('signout').addEventListener('click',async()=>{await sb.auth.signOut();location
 function route(){const v=(location.hash||'#photo').slice(1),ok=['photo','sit','history','plots','setup'].includes(v)?v:'photo';
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('show',s.id==='v-'+ok));document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+ok))}
 addEventListener('hashchange',route);
-function showLogin(msg){$('app').hidden=true;$('v-login').hidden=false;if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true}}
+function showLogin(msg){$('app').hidden=true;$('v-login').hidden=false;if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true;$('lnkRow').hidden=true}}
 function start(){if(started)return;started=true;$('v-login').hidden=true;$('app').hidden=false;route();resetSit();loadAll().then(flush);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()})}
 function loginErr(er){const m=((er&&(er.code||''))+' '+(er&&er.message||'')).toLowerCase();
- if(er&&er.status===429||/rate|security purposes|seconds/.test(m))return "Supabase only sends a few sign-in emails an hour, so that one didn't go out. Try again a little later, or use a code you already have.";
+ if(er&&er.status===429||/rate|security purposes|seconds/.test(m))return "Supabase only sends a few sign-in emails an hour, so that one didn't go out. Try again a little later.";
+ if(/invalid_credentials|invalid login/.test(m))return "That email and password don't match. If you haven't set a password yet, use the sign-in link below.";
  if(/signup|not allowed|not found|otp_disabled/.test(m))return "That email isn't invited yet. Invite it in Supabase under Authentication, then Users.";
- if(/expired|invalid|token/.test(m))return "That code didn't work. Codes expire after an hour, and only the newest one works.";
+ if(/weak|characters|password should/.test(m))return "That password is too short or too simple. Try a longer one.";
+ if(/same_password|different from the old/.test(m))return "That's already your password.";
  return "Something went wrong: "+(er&&er.message||'check your signal')+'.'}
-function showCode(em){$('lgf').hidden=true;$('cdf').hidden=false;$('loginMsg').textContent='Enter the code we emailed to '+em+'.';$('code').focus()}
-$('lgf').addEventListener('submit',async e=>{e.preventDefault();const em=$('email').value.trim();if(!em){toast('Enter your email');return}$('lgStatus').textContent='Sending…';ls.set('email',em);
+$('lgf').addEventListener('submit',async e=>{e.preventDefault();const em=$('email').value.trim(),pw=$('pw').value;if(!em||!pw){toast('Enter your email and password');return}ls.set('email',em);$('lgStatus').textContent='Signing in…';
+ const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){console.error(r.error);$('lgStatus').textContent=loginErr(r.error);return}$('lgStatus').textContent=''});
+$('lnk').addEventListener('click',async()=>{const em=$('email').value.trim();if(!em){toast('Enter your email first');$('email').focus();return}ls.set('email',em);$('lgStatus').textContent='Sending…';
  const r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
- if(r.error){console.error(r.error);$('lgStatus').textContent=loginErr(r.error);$('cdHave').hidden=/invited/.test($('lgStatus').textContent);return}
- $('lgStatus').textContent='';showCode(em)});
-$('cdf').addEventListener('submit',async e=>{e.preventDefault();const em=ls.get('email'),tk=$('code').value.replace(/\D/g,'');if(!tk){toast('Enter the code');return}$('lgStatus').textContent='Checking…';
- const r=await sb.auth.verifyOtp({email:em,token:tk,type:'email'});if(r.error){console.error(r.error);$('lgStatus').textContent=loginErr(r.error);return}$('lgStatus').textContent=''});
-$('cdBack').addEventListener('click',()=>{$('cdf').hidden=true;$('lgf').hidden=false;$('lgStatus').textContent='';$('cdHave').hidden=true});
-$('cdHave').addEventListener('click',()=>{const em=$('email').value.trim()||ls.get('email');if(!em){toast('Enter your email');return}ls.set('email',em);$('lgStatus').textContent='';$('cdHave').hidden=true;showCode(em)});
+ $('lgStatus').textContent=r.error?loginErr(r.error):'Check your email and open the link on this phone. The app will open and ask you to set a password.'});
+async function showSetPw(){const {data}=await sb.auth.getUser();$('pwUser').value=(data&&data.user&&data.user.email)||ls.get('email','');$('pwStatus').textContent='';$('pw1').value='';$('v-setpw').hidden=false;window.scrollTo(0,0)}
+$('pwf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('pw1').value;if(pw.length<8){$('pwStatus').textContent='Use at least 8 characters.';return}$('pwStatus').textContent='Saving…';
+ const r=await sb.auth.updateUser({password:pw});if(r.error){console.error(r.error);$('pwStatus').textContent=loginErr(r.error);return}
+ $('v-setpw').hidden=true;toast('Password saved. Use it with your email to sign in from the home screen icon.')});
+$('pwSkip').addEventListener('click',()=>{$('v-setpw').hidden=true});
+$('pwOpen').addEventListener('click',showSetPw);
 sky();setInterval(sky,60000);syncLine();
 if(!C.supabaseUrl||!C.supabaseAnonKey||!window.supabase){showLogin("Setup isn't finished yet: the app's Supabase address and key still need to be added.")}
-else{sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'glr.auth'}});$('email').value=ls.get('email','');
- sb.auth.onAuthStateChange((ev,s)=>{if(s)start()});
+else{const fromLink=/type=(invite|magiclink|recovery|signup)/.test(location.hash);sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'glr.auth'}});$('email').value=ls.get('email','');
+ sb.auth.onAuthStateChange((ev,s)=>{if(s){start();if(fromLink&&!window.__pwAsked){window.__pwAsked=1;setTimeout(showSetPw,0)}}});
  sb.auth.getSession().then(({data})=>{if(data.session)start();else showLogin()})}
 }

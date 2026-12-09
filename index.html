@@ -23,13 +23,20 @@
 
 <section class="band login" id="v-login" hidden>
  <h2>Sign in</h2>
- <p id="loginMsg">Enter the email address you were invited with. We'll email you a sign-in code. You only do this once per phone.</p>
- <form id="lgf" novalidate><label>Email<input id="email" type="email" autocomplete="email"></label>
- <button class="go" type="submit">Email me a code</button></form>
- <form id="cdf" novalidate hidden><label>Code from the email<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
- <button class="go" type="submit">Sign in</button> <button type="button" id="cdBack">Use a different email</button></form>
+ <p id="loginMsg">Sign in with your email and the password you set for this app. It keeps you signed in after that.</p>
+ <form id="lgf" novalidate><label>Email<input id="email" type="email" autocomplete="username"></label>
+ <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
+ <button class="go" type="submit">Sign in</button></form>
  <p class="hint" id="lgStatus" aria-live="polite"></p>
- <button type="button" id="cdHave" hidden>I already have a code</button>
+ <p class="hint" id="lnkRow">First time, or forgot your password? Enter your email above, then <button type="button" id="lnk">email me a sign-in link</button>. Open the link on this phone and the app will ask you to set a password.</p>
+</section>
+<section class="band login" id="v-setpw" hidden>
+ <h2>Set a password for this app</h2>
+ <p class="hint">You'll use it with your email to sign in from the home screen icon. Your phone can offer to save it.</p>
+ <form id="pwf" novalidate><input id="pwUser" type="email" autocomplete="username" hidden>
+ <label>New password<input id="pw1" type="password" autocomplete="new-password"></label>
+ <button class="go" type="submit">Save password</button> <button type="button" id="pwSkip">Not now</button></form>
+ <p class="hint" id="pwStatus" aria-live="polite"></p>
 </section>
 
 <div id="app" hidden>
@@ -88,6 +95,7 @@
 </section>
 
 <section class="view band" id="v-setup">
+ <p><button type="button" id="pwOpen">Set or change your password</button></p>
  <h2>Cameras</h2><ul class="tags" id="l-camera"></ul>
  <div class="addrow"><input id="a-camera" maxlength="40" placeholder="New camera name"><button type="button" data-add="camera">Add</button></div>
  <h2 style="margin-top:24px">Stands</h2><ul class="tags" id="l-stand"></ul>
