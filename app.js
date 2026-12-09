@@ -72,7 +72,7 @@ $('pFile').addEventListener('change',async()=>{const f=$('pFile').files[0];pRaw=
  let when=null,make=null;try{const x=await exifr.parse(f,['DateTimeOriginal','Make']);when=x&&x.DateTimeOriginal;make=x&&x.Make}catch(e){}
  if(make&&when&&!isNaN(new Date(when))){$('pWhen').value=localInput(new Date(when));$('pWhenHint').textContent='Time read from the photo file. Check it before saving.'}
  else $('pWhenHint').textContent="Couldn't read the time on this photo. Set it from the date and time printed along the bottom.";});
-$('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pRaw){toast('Pick a photo first');return}if(!$('pWhen').value){toast('Set the time on the photo');return}if(!$('pCamera').value){toast('Add your cameras under Setup first');return}
+$('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pRaw){toast('Pick a photo first');return}if(!$('pWhen').value){toast('Set the time on the photo');return}if(!$('pCamera').value){toast('No cameras loaded yet');return}
  const S=seen('p');if(S.isNew&&!S.name){toast('Type the new name first');return}
  const go=$('pGo');go.disabled=true;go.textContent='Saving…';
  try{const t=+new Date($('pWhen').value),id=uuid(),path=`${new Date(t).getFullYear()}/${id}.jpg`;
@@ -118,14 +118,14 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  const need=vis.map(e=>e.photo_path).filter(p=>p&&!urls[p]);if(need.length)signed(need).then(render).catch(()=>{});
  const pl=plantings;$('plotCards').innerHTML=FIX.plot.map(p=>{const r=pl.filter(x=>x.plot===p);return `<div class="plot"><h3>${esc(p)}</h3>${r.length?`<ul>${r.map(x=>`<li>${esc(x.crop)}, planted ${esc(new Date(x.planted+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}))} <button type="button" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul>`:'<p class="hint">No plantings logged yet.</p>'}</div>`}).join('');
  for(const k of ['camera','stand','name'])$('l-'+k).innerHTML=lists[k].length?lists[k].map(x=>`<li>${esc(x.name)} <button type="button" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again':'Remove'}</button></li>`).join(''):'<li class="hint">None yet.</li>';
- const n=k=>lists[k].map(x=>x.name);opts($('pCamera'),n('camera'),lists.camera.length?null:'Add cameras under Setup');opts($('sHunter'),n('hunter'));opts($('sStand'),n('stand'));
+ const n=k=>lists[k].map(x=>x.name);opts($('pCamera'),n('camera'),lists.camera.length?null:'No cameras loaded yet');opts($('sHunter'),n('hunter'));opts($('sStand'),n('stand'));
  opts($('fWhere'),[...n('camera'),...n('stand')],'All cameras and stands');opts($('fName'),n('name'),'All names');
  for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+n('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if([...$(p+'Name').options].some(o=>o.value===cur))$(p+'Name').value=cur;$(p+'NewName').hidden=$(p+'Name').value!=='__new'}
  if(last.hunter&&!$('sHunter').dataset.set){$('sHunter').value=last.hunter;$('sStand').value=last.stand;$('sHunter').dataset.set=1}}
 async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.from('entries').select('*').order('t',{ascending:false}).limit(2000),sb.from('lists').select('*').order('sort').order('name'),sb.from('plantings').select('*').order('planted',{ascending:false}),sb.from('settings').select('*').eq('key','land')]);
  if(e.data)entries=e.data;if(l.data){lists={camera:[],stand:[],hunter:[],name:[]};l.data.forEach(x=>lists[x.kind]&&lists[x.kind].push(x))}if(p.data)plantings=p.data;
  if(s.data&&s.data[0]){const v=s.data[0].value;if(typeof v.lat==='number'){land={lat:v.lat,lng:v.lng};ls.set('land',land);$('lat').value=v.lat;$('lng').value=v.lng;sky()}}
- if(e.error)toast('Could not load the log. Check your signal.');render()}
+ const bad=[e,l,p,s].find(r=>r.error);if(bad){console.error(bad.error);toast('Could not load: '+(bad.error.message||'check your signal'))}render()}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  const id=d.del||d.ldel||d.pdel;if(id){if(d.pdel||armed===id){armed=null;
    if(d.del){const row=entries.find(x=>x.id===id);await sb.from('entries').delete().eq('id',id);if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path])}
