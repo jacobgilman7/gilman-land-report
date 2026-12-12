@@ -1,114 +1,185 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1e3a2b">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Land Report">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Land Report">
 <title>Gilman Land Report</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="sky">
- <div class="top"><h1>Gilman Land Report</h1><small id="sync"></small></div>
- <div class="now">
-  <svg id="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg>
-  <div><div class="big" id="sunLine">&nbsp;</div>
-   <div class="facts">
-    <div><span>Moon</span><b id="fPhase">–</b></div><div><span>Lit</span><b id="fLit">–</b></div>
-    <div><span>Moonrise</span><b id="fRise">–</b></div><div><span>Moonset</span><b id="fSet">–</b></div>
-    <div><span>Moon overhead</span><b id="fOver">–</b></div><div><span>Moon now</span><b id="fUp">–</b></div>
-    <div><span>Sunrise</span><b id="fSunr">–</b></div><div><span>Sunset</span><b id="fSuns">–</b></div>
-   </div></div>
- </div>
-</header>
 
-<section class="band login" id="v-login" hidden>
- <h2>Sign in</h2>
- <p id="loginMsg">Sign in with your email and the password you set for this app. It keeps you signed in after that.</p>
- <form id="lgf" novalidate><label>Email<input id="email" type="email" autocomplete="username"></label>
- <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
- <button class="go" type="submit">Sign in</button></form>
- <p class="hint" id="lgStatus" aria-live="polite"></p>
- <p class="hint" id="lnkRow">First time, or forgot your password? Enter your email above, then <button type="button" id="lnk">email me a sign-in link</button>. Open the link on this phone and the app will ask you to set a password.</p>
+<!-- shown for a moment while the app checks whether you're signed in -->
+<div class="boot" id="v-boot"><p>Gilman Land Report</p></div>
+
+<section class="auth" id="v-login" hidden>
+ <div class="auth-card">
+  <h1>Gilman Land Report</h1>
+  <p class="sub" id="loginMsg">Sign in once and this phone stays signed in.</p>
+  <form id="lgf" novalidate>
+   <div class="group">
+    <label class="field">Email<input id="email" name="email" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email"></label>
+    <label class="field">Password<span class="pwrow"><input id="pw" name="password" type="password" autocomplete="current-password"><button type="button" class="link pwshow" data-show="pw" aria-label="Show password">Show</button></span></label>
+   </div>
+   <button class="primary" type="submit" id="lgGo">Sign In</button>
+  </form>
+  <p class="note" id="lgStatus" aria-live="polite"></p>
+  <div id="lnkRow">
+   <button type="button" class="link center" id="lnkToggle" aria-expanded="false" aria-controls="lnkHelp">First time, or forgot your password?</button>
+   <div id="lnkHelp" hidden>
+    <p class="note">Enter your email above, then tap the button below. Open the emailed link on this phone and the app will ask you to set a password.</p>
+    <button type="button" class="secondary" id="lnk">Email Me a Sign-In Link</button>
+   </div>
+  </div>
+ </div>
 </section>
-<section class="band login" id="v-setpw" hidden>
- <h2>Set a password for this app</h2>
- <p class="hint">You'll use it with your email to sign in from the home screen icon. Your phone can offer to save it.</p>
- <form id="pwf" novalidate><input id="pwUser" type="email" autocomplete="username" hidden>
- <label>New password<input id="pw1" type="password" autocomplete="new-password"></label>
- <button class="go" type="submit">Save password</button> <button type="button" id="pwSkip">Not now</button></form>
- <p class="hint" id="pwStatus" aria-live="polite"></p>
+
+<section class="auth" id="v-setpw" hidden>
+ <div class="auth-card">
+  <h1>Set a Password</h1>
+  <p class="sub">Use it with your email to sign in from the home screen icon. Your phone can offer to save it.</p>
+  <form id="pwf" novalidate>
+   <input id="pwUser" name="email" type="email" autocomplete="username" hidden>
+   <div class="group"><label class="field">New password<span class="pwrow"><input id="pw1" name="new-password" type="password" autocomplete="new-password"><button type="button" class="link pwshow" data-show="pw1" aria-label="Show password">Show</button></span></label></div>
+   <button class="primary" type="submit">Save Password</button>
+   <button type="button" class="link center" id="pwSkip">Not Now</button>
+  </form>
+  <p class="note" id="pwStatus" aria-live="polite"></p>
+ </div>
 </section>
 
 <div id="app" hidden>
-<nav class="nav" aria-label="Sections"><a href="#photo">Add photo</a><a href="#sit">Stand sit</a><a href="#history">History</a><a href="#plots">Food plots</a><a href="#setup">Setup</a></nav>
+<header class="bar">
+ <span class="bar-title" id="barTitle">Land Report</span>
+ <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+ </button>
+</header>
+
+<div class="menu" id="menu" hidden>
+ <nav class="menu-sheet" aria-label="Menu">
+  <div class="menu-head"><span>Menu</span><button type="button" class="link" id="menuClose">Done</button></div>
+  <ul class="group rows">
+   <li><a href="#home"><span class="ic ic-home" aria-hidden="true"></span>Home</a></li>
+   <li><a href="#photo"><span class="ic ic-cam" aria-hidden="true"></span>Add camera photo</a></li>
+   <li><a href="#sit"><span class="ic ic-sit" aria-hidden="true"></span>Log a stand sit</a></li>
+   <li><a href="#history"><span class="ic ic-hist" aria-hidden="true"></span>History</a></li>
+   <li><a href="#plots"><span class="ic ic-plot" aria-hidden="true"></span>Food plots</a></li>
+  </ul>
+  <ul class="group rows">
+   <li><a href="#setup"><span class="ic ic-set" aria-hidden="true"></span>Setup</a></li>
+  </ul>
+ </nav>
+</div>
+
 <main>
-<section class="view band" id="v-photo">
- <h2>Add a camera photo</h2>
+<section class="view" id="v-home" data-title="Land Report">
+ <h1 class="large">Gilman Land Report</h1>
+ <p class="sub" id="today"></p>
+ <p class="pending" id="sync" hidden></p>
+ <div class="card sky">
+  <div class="sky-top">
+   <svg id="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg>
+   <div><div class="sunline" id="sunLine">&nbsp;</div><div class="moonline" id="moonLine"></div></div>
+  </div>
+  <dl class="facts">
+   <div><dt>Sunrise</dt><dd id="fSunr">–</dd></div><div><dt>Sunset</dt><dd id="fSuns">–</dd></div>
+   <div><dt>Moonrise</dt><dd id="fRise">–</dd></div><div><dt>Moonset</dt><dd id="fSet">–</dd></div>
+   <div><dt>Moon overhead</dt><dd id="fOver">–</dd></div><div><dt>Moon now</dt><dd id="fUp">–</dd></div>
+  </dl>
+ </div>
+ <div class="actions">
+  <a class="action" href="#photo"><span class="ic ic-cam" aria-hidden="true"></span><span>Add camera photo</span></a>
+  <a class="action" href="#sit"><span class="ic ic-sit" aria-hidden="true"></span><span>Log a stand sit</span></a>
+ </div>
+</section>
+
+<section class="view" id="v-photo" data-title="Add Photo">
+ <h1 class="large">Add Camera Photo</h1>
  <form id="pf" novalidate>
-  <label>Photo<input id="pFile" type="file" accept="image/*"></label>
+  <label class="photo-pick" id="pPick"><input id="pFile" type="file" accept="image/*"><span id="pPickText">Choose a Photo</span></label>
   <div class="photo" id="pPrev" hidden></div>
-  <div class="grid" style="margin-top:12px">
-   <label>Camera<select id="pCamera"></select></label>
-   <label>Time on the photo<input id="pWhen" type="datetime-local"></label>
+  <p class="note" id="pWhenHint"></p>
+  <div class="group">
+   <label class="field">Camera<select id="pCamera"></select></label>
+   <label class="field">Time on the photo<input id="pWhen" type="datetime-local"></label>
   </div>
-  <p class="hint" id="pWhenHint"></p>
-  <div class="grid" id="pSeen"></div>
-  <label style="margin-top:12px">Short note<input id="pNote" maxlength="140" placeholder="Optional"></label>
-  <button class="go" type="submit" id="pGo">Save photo</button>
-  <p class="hint" id="pSaved" aria-live="polite"></p>
+  <h2 class="ghead">What you saw</h2>
+  <div class="group" id="pSeen"></div>
+  <div class="group"><label class="field">Short note<input id="pNote" maxlength="140" placeholder="Optional"></label></div>
+  <button class="primary" type="submit" id="pGo">Save Photo</button>
+  <p class="note" id="pSaved" aria-live="polite"></p>
  </form>
 </section>
 
-<section class="view band" id="v-sit">
- <h2>Log a stand sit</h2>
+<section class="view" id="v-sit" data-title="Stand Sit">
+ <h1 class="large">Log a Stand Sit</h1>
  <form id="sf" novalidate>
-  <div class="grid">
-   <label>Hunter<select id="sHunter"></select></label>
-   <label>Stand<select id="sStand"></select></label>
-   <label>Time<input id="sWhen" type="datetime-local"></label>
-   <label>Wind at your stand<select id="sWind"></select></label>
-   <label class="chk full"><input type="checkbox" id="sNone"> Sat here, saw nothing</label>
+  <div class="group">
+   <label class="field">Hunter<select id="sHunter"></select></label>
+   <label class="field">Stand<select id="sStand"></select></label>
+   <label class="field">Time<input id="sWhen" type="datetime-local"></label>
+   <label class="field">Wind at your stand<select id="sWind"></select></label>
+   <label class="field toggle"><span>Sat here, saw nothing</span><input type="checkbox" id="sNone" role="switch"></label>
   </div>
-  <div class="grid" id="sSeen"></div>
-  <label style="margin-top:12px">Short note<input id="sNote" maxlength="140" placeholder="Optional"></label>
-  <button class="go" type="submit">Save sit</button>
-  <p class="hint" id="sSaved" aria-live="polite"></p>
+  <div id="sSeenWrap"><h2 class="ghead">What you saw</h2><div class="group" id="sSeen"></div></div>
+  <div class="group"><label class="field">Short note<input id="sNote" maxlength="140" placeholder="Optional"></label></div>
+  <button class="primary" type="submit">Save Sit</button>
+  <p class="note" id="sSaved" aria-live="polite"></p>
  </form>
 </section>
 
-<section class="view band" id="v-history">
- <h2>History</h2>
- <div class="filters"><label>Camera or stand<select id="fWhere"></select></label><label>Animal<select id="fAnimal"></select></label><label>Animal name<select id="fName"></select></label></div>
- <p class="hint" id="hCount"></p>
+<section class="view" id="v-history" data-title="History">
+ <h1 class="large">History</h1>
+ <div class="group">
+  <label class="field">Camera or stand<select id="fWhere"></select></label>
+  <label class="field">Animal<select id="fAnimal"></select></label>
+  <label class="field">Animal name<select id="fName"></select></label>
+ </div>
+ <p class="note" id="hCount"></p>
  <ul class="list" id="hist"></ul>
- <p><button type="button" id="more" hidden>Show more</button> <button type="button" id="fillWx">Fill in missing weather</button> <span class="hint" id="fillMsg"></span></p>
+ <button type="button" class="secondary" id="more" hidden>Show More</button>
+ <button type="button" class="link center" id="fillWx">Fill in missing weather</button>
+ <p class="note center" id="fillMsg"></p>
 </section>
 
-<section class="view band" id="v-plots">
- <h2>Food plots</h2>
- <form id="plf" novalidate><div class="grid">
-  <label>Plot<select id="plPlot"></select></label>
-  <label>Planted<select id="plCrop"></select></label>
-  <label class="full">Planting date<input id="plDate" type="date"></label>
- </div><button class="go" type="submit">Add planting</button></form>
- <div class="plots" id="plotCards"></div>
+<section class="view" id="v-plots" data-title="Food Plots">
+ <h1 class="large">Food Plots</h1>
+ <form id="plf" novalidate>
+  <div class="group">
+   <label class="field">Plot<select id="plPlot"></select></label>
+   <label class="field">Planted<select id="plCrop"></select></label>
+   <label class="field">Planting date<input id="plDate" type="date"></label>
+  </div>
+  <button class="primary" type="submit">Add Planting</button>
+ </form>
+ <div id="plotCards"></div>
 </section>
 
-<section class="view band" id="v-setup">
- <p><button type="button" id="pwOpen">Set or change your password</button></p>
- <h2>Cameras</h2><ul class="tags" id="l-camera"></ul>
- <div class="addrow"><input id="a-camera" maxlength="40" placeholder="New camera name"><button type="button" data-add="camera">Add</button></div>
- <h2 style="margin-top:24px">Stands</h2><ul class="tags" id="l-stand"></ul>
- <div class="addrow"><input id="a-stand" maxlength="40" placeholder="New stand name"><button type="button" data-add="stand">Add</button></div>
- <h2 style="margin-top:24px">Animal names</h2><ul class="tags" id="l-name"></ul>
- <p class="hint">Add a name while logging: under Animal name, pick "Add a new name".</p>
- <h2 style="margin-top:24px">Land location</h2>
- <p class="hint" id="landNow"></p>
- <form id="lf" novalidate><div class="grid">
-  <label>Latitude<input id="lat" inputmode="decimal" placeholder="44.40"></label>
-  <label>Longitude<input id="lng" inputmode="decimal" placeholder="-89.80"></label>
- </div><button type="submit" style="margin-top:12px">Save location</button></form>
- <p style="margin-top:24px"><button type="button" id="signout">Sign out</button></p>
+<section class="view" id="v-setup" data-title="Setup">
+ <h1 class="large">Setup</h1>
+ <h2 class="ghead">Hunters</h2><ul class="group rows" id="l-hunter"></ul>
+ <div class="addrow"><input id="a-hunter" maxlength="40" placeholder="Add a hunter" aria-label="New hunter name"><button type="button" class="secondary" data-add="hunter">Add</button></div>
+ <h2 class="ghead">Stands</h2><ul class="group rows" id="l-stand"></ul>
+ <div class="addrow"><input id="a-stand" maxlength="40" placeholder="Add a stand" aria-label="New stand name"><button type="button" class="secondary" data-add="stand">Add</button></div>
+ <h2 class="ghead">Cameras</h2><ul class="group rows" id="l-camera"></ul>
+ <div class="addrow"><input id="a-camera" maxlength="40" placeholder="Add a camera" aria-label="New camera name"><button type="button" class="secondary" data-add="camera">Add</button></div>
+ <h2 class="ghead">Animal names</h2><ul class="group rows" id="l-name"></ul>
+ <p class="note">Add a name while logging: under Animal name, pick "Add a new name".</p>
+ <h2 class="ghead">Land location</h2>
+ <form id="lf" novalidate><div class="group">
+  <label class="field">Latitude<input id="lat" inputmode="decimal" placeholder="44.40"></label>
+  <label class="field">Longitude<input id="lng" inputmode="decimal" placeholder="-89.80"></label>
+ </div>
+ <p class="note" id="landNow"></p>
+ <button type="submit" class="secondary">Save Location</button></form>
+ <h2 class="ghead">Account</h2>
+ <div class="group rows">
+  <button type="button" class="rowbtn" id="pwOpen">Set or change your password</button>
+  <button type="button" class="rowbtn danger" id="signout">Sign out</button>
+ </div>
 </section>
 </main>
 </div>
