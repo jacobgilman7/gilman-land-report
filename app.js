@@ -187,7 +187,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  $('plotCards').innerHTML=FIX.plot.map(p=>{const r=plantings.filter(x=>x.plot===p),crops=[...new Set(r.map(x=>x.crop))];
   return `<div class="card plot"><header><h3>${esc(p)}</h3><span>${r.length?r.length+(r.length>1?' plantings':' planting'):''}</span></header>
   <p class="sub">${esc(crops.length?crops.join(' & '):'No plantings logged yet.')}</p>
-  ${r.length?`<ul>${r.map(x=>`<li><span class="pl"><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span>${x.notes?`<span class="pnote">${esc(x.notes)}</span>`:''}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
+  ${r.length?`<ul>${r.map(x=>`<li><span class="pl"><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span>${x.notes?`<span class="pnote">${esc(x.notes)}</span>`:''}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
  for(const k of ['hunter','stand','camera'])$('l-'+k).innerHTML=setupRows(k);
  $('l-name').innerHTML=lists.name.length?lists.name.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="rm" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join(''):'<li><span class="muted">None yet</span></li>';
  opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
@@ -282,7 +282,7 @@ async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.fro
  const bad=[e,l,p,s].find(r=>r.error);loadFailed=!!bad;if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':denied(bad.error)?DENIED:'Could not load. Check your signal and try again.')}
  loadPlans();render();if(!bad&&!loadedOnce){loadedOnce=true;for(const k of DRAFT_KEYS)applyDraft(k);render();if(view)requestAnimationFrame(()=>scrollTo(0,scrolls[view]||0))}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(d.pdel||armed===id){armed=null;
+ const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(armed===id){armed=null;
    if(d.pldel){await planWrite(sb.from('plans').delete().eq('id',id),'Removed');return}
    if(d.del){const row=entries.find(x=>x.id===id);const r=await sb.from('entries').delete().eq('id',id);if(r&&r.error){toast(denied(r.error)?DENIED:'Could not delete. Check your signal and try again.');return}if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path]);entries=entries.filter(x=>x.id!==id);if(view==='entry')location.hash='#history';toast('Removed');loadAll()}
    if(d.ldel||d.pdel){const r=await sb.from(d.ldel?'lists':'plantings').delete().eq('id',id);if(r&&r.error){toast(denied(r.error)?DENIED:'Could not remove. Check your signal and try again.');return}toast('Removed');loadAll()}}
