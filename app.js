@@ -355,6 +355,8 @@ $('pwf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('pw1'
 $('pwSkip').addEventListener('click',hideSetPw);
 $('pwOpen').addEventListener('click',showSetPw);
 
+// keep the app on the phone so it opens with no signal
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 sky();setInterval(sky,60000);syncLine();
 if(!C.supabaseUrl||!C.supabaseAnonKey||!window.supabase){showLogin("Setup isn't finished yet: the app's Supabase address and key still need to be added.")}
 else{const fromLink=/type=(invite|magiclink|recovery|signup)/.test(location.hash);
