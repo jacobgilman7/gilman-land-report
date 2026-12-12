@@ -31,6 +31,9 @@ const localInput=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate()
 const tm=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'none';
 const tmd=(t,ref)=>{if(!t)return 'none';const a=new Date(t),b=new Date(ref);return a.toDateString()===b.toDateString()?tm(t):a.toLocaleDateString([],{weekday:'short'})+' '+tm(t)};
 const dt=t=>new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+// plain words for a database that refuses the app (missing table permissions in Supabase)
+const denied=er=>!!er&&(er.code==='42501'||/permission denied/i.test(er.message||''));
+const DENIED='The database is blocking the app. It needs a one-time permissions fix in Supabase.';
 function toast(m){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),2800)}
 
 // sun and moon
@@ -130,7 +133,7 @@ $('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pUp){toast('P
   const ins=await sb.from('entries').insert(row);if(ins.error)throw ins.error;if(S.isNew)await addName(S.name);
   $('pSaved').innerHTML=`<span class="ok">Saved.</span> ${esc(wxLine(w))}.`;toast('Photo saved');
   const cam=$('pCamera').value;$('pf').reset();$('pCamera').value=cam;clearPhoto();syncNew('p');clearDraft('photo');await loadAll()}
- catch(err){toast('Could not save. Check your signal and try again.');$('pSaved').textContent='Not saved: '+(err.message||err)}
+ catch(err){toast(denied(err)?DENIED:'Could not save. Check your signal and try again.');$('pSaved').textContent='Not saved: '+(err.message||err)}
  finally{go.disabled=false;go.textContent='Save trail cam photo'}});
 
 // stand sit, with an outbox for weak signal in the stand
@@ -250,7 +253,7 @@ $('pnGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');
  $('pnCal').addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)setMonth(pnMon.y,pnMon.m+(dx<0?1:-1))},{passive:true})}
 async function planWrite(q,ok,needRow){if(!sb||!q)return false;let r;try{r=await q}catch(e){r={error:e}}
  if(!r.error&&needRow&&Array.isArray(r.data)&&!r.data.length){toast('That task was deleted on another phone.');await loadPlans();return true}
- if(r.error){toast(isMissing(r.error)?'The planner needs its one-time setup in Supabase first.':'Could not save. Check your signal and try again.');return false}
+ if(r.error){toast(isMissing(r.error)?'The planner needs its one-time setup in Supabase first.':denied(r.error)?DENIED:'Could not save. Check your signal and try again.');return false}
  if(ok)toast(ok);await loadPlans();return true}
 $('pnf').addEventListener('submit',async e=>{e.preventDefault();const v=$('pnNote').value.trim();if(!v){toast('Type a note first');return}
  if(await planWrite(sb&&sb.from('plans').insert({id:uuid(),kind:'note',day:pnSel,title:v.slice(0,200)}),'Note added')){$('pnNote').value='';clearDraft('note')}});
@@ -276,7 +279,7 @@ $('tkList').addEventListener('change',async e=>{const c=e.target.closest('[data-
 async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.from('entries').select('*').order('t',{ascending:false}).limit(2000),sb.from('lists').select('*').order('sort').order('name'),sb.from('plantings').select('*').order('planted',{ascending:false}),sb.from('settings').select('*').eq('key','land')]);
  if(e.data){entries=e.data;ls.set('entries',entries.slice(0,300))}if(l.data){lists={camera:[],stand:[],hunter:[],name:[]};l.data.forEach(x=>lists[x.kind]&&lists[x.kind].push(x))}if(p.data)plantings=p.data;
  if(s.data&&s.data[0]){const v=s.data[0].value;if(v&&typeof v.lat==='number'){land={lat:v.lat,lng:v.lng};ls.set('land',land);if(document.activeElement!==$('lat')&&document.activeElement!==$('lng')){$('lat').value=v.lat;$('lng').value=v.lng}sky()}}
- const bad=[e,l,p,s].find(r=>r.error);loadFailed=!!bad;if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':'Could not load: '+(bad.error.message||'check your signal'))}
+ const bad=[e,l,p,s].find(r=>r.error);loadFailed=!!bad;if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':denied(bad.error)?DENIED:'Could not load. Check your signal and try again.')}
  loadPlans();render();if(!bad&&!loadedOnce){loadedOnce=true;for(const k of DRAFT_KEYS)applyDraft(k);render();if(view)requestAnimationFrame(()=>scrollTo(0,scrolls[view]||0))}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(d.pdel||armed===id){armed=null;
@@ -285,15 +288,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    if(d.ldel)await sb.from('lists').delete().eq('id',id);if(d.pdel)await sb.from('plantings').delete().eq('id',id);toast('Removed');loadAll()}
   else{armed=id;render();setTimeout(()=>{if(armed===id){armed=null;render()}},4000)}return}
  if(d.add){const inp=$('a-'+d.add),v=inp.value.trim();if(!v)return;if(names(d.add).some(n=>n.toLowerCase()===v.toLowerCase())){toast('Already on the list');return}
-  const r=await sb.from('lists').insert({kind:d.add,name:v,sort:lists[d.add].length+100});if(r.error){toast(r.error.code==='23505'?'Already on the list':'Could not add. Try again.');return}inp.value='';toast('Added');loadAll()}
+  const r=await sb.from('lists').insert({kind:d.add,name:v,sort:lists[d.add].length+100});if(r.error){toast(r.error.code==='23505'?'Already on the list':denied(r.error)?DENIED:'Could not add. Try again.');return}inp.value='';toast('Added');loadAll()}
  if(d.show){const inp=$(d.show),showing=inp.type==='text';inp.type=showing?'password':'text';b.textContent=showing?'Show':'Hide';b.setAttribute('aria-label',showing?'Show password':'Hide password')}});
 $('fillWx').addEventListener('click',async()=>{const miss=entries.filter(e=>!e.weather);if(!miss.length){$('fillMsg').textContent='Every entry has weather.';return}
  let ok=0;for(const e of miss){$('fillMsg').textContent=`Filling ${ok+1} of ${miss.length}…`;try{const w=await weather(+new Date(e.t));const r=await sb.from('entries').update({weather:w}).eq('id',e.id);if(!r.error)ok++}catch(err){}}
  $('fillMsg').textContent=`Filled ${ok} of ${miss.length}.`+(ok<miss.length?' The rest can be tried again later.':'');loadAll()});
 $('plDate').value=new Date().toLocaleDateString('en-CA');
-$('plf').addEventListener('submit',async e=>{e.preventDefault();if(!$('plDate').value){toast('Pick a planting date');return}const r=await sb.from('plantings').insert({plot:$('plPlot').value,crop:$('plCrop').value,planted:$('plDate').value});toast(r.error?'Could not save. Try again.':'Planting added');if(!r.error)clearDraft('plot');loadAll()});
+$('plf').addEventListener('submit',async e=>{e.preventDefault();if(!$('plDate').value){toast('Pick a planting date');return}const r=await sb.from('plantings').insert({plot:$('plPlot').value,crop:$('plCrop').value,planted:$('plDate').value});toast(r.error?(denied(r.error)?DENIED:'Could not save. Try again.'):'Planting added');if(!r.error)clearDraft('plot');loadAll()});
 $('lf').addEventListener('submit',async e=>{e.preventDefault();const la=parseFloat($('lat').value),lo=parseFloat($('lng').value);if(!(la>=-90&&la<=90&&lo>=-180&&lo<=180)){toast('Enter two numbers, like 44.40 and -89.80');return}
- land={lat:+la.toFixed(5),lng:+lo.toFixed(5)};ls.set('land',land);sky();const r=await sb.from('settings').upsert({key:'land',value:land});toast(r.error?'Saved on this phone only. Try again with signal.':'Location saved')});
+ land={lat:+la.toFixed(5),lng:+lo.toFixed(5)};ls.set('land',land);sky();const r=await sb.from('settings').upsert({key:'land',value:land});toast(r.error?(denied(r.error)?DENIED:'Saved on this phone only. Try again with signal.'):'Location saved')});
 const signOut=async()=>{await sb.auth.signOut();location.reload()};$('signout').addEventListener('click',signOut);$('menuSignout').addEventListener('click',signOut);
 
 // pages, menu and coming back to where you were
