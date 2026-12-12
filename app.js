@@ -284,8 +284,8 @@ async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.fro
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(d.pdel||armed===id){armed=null;
    if(d.pldel){await planWrite(sb.from('plans').delete().eq('id',id),'Removed');return}
-   if(d.del){const row=entries.find(x=>x.id===id);const r=await sb.from('entries').delete().eq('id',id);if(r&&r.error){toast('Could not delete. Check your signal and try again.');return}if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path]);entries=entries.filter(x=>x.id!==id);if(view==='entry')location.hash='#history'}
-   if(d.ldel)await sb.from('lists').delete().eq('id',id);if(d.pdel)await sb.from('plantings').delete().eq('id',id);toast('Removed');loadAll()}
+   if(d.del){const row=entries.find(x=>x.id===id);const r=await sb.from('entries').delete().eq('id',id);if(r&&r.error){toast(denied(r.error)?DENIED:'Could not delete. Check your signal and try again.');return}if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path]);entries=entries.filter(x=>x.id!==id);if(view==='entry')location.hash='#history';toast('Removed');loadAll()}
+   if(d.ldel||d.pdel){const r=await sb.from(d.ldel?'lists':'plantings').delete().eq('id',id);if(r&&r.error){toast(denied(r.error)?DENIED:'Could not remove. Check your signal and try again.');return}toast('Removed');loadAll()}}
   else{armed=id;render();setTimeout(()=>{if(armed===id){armed=null;render()}},4000)}return}
  if(d.add){const inp=$('a-'+d.add),v=inp.value.trim();if(!v)return;if(names(d.add).some(n=>n.toLowerCase()===v.toLowerCase())){toast('Already on the list');return}
   const r=await sb.from('lists').insert({kind:d.add,name:v,sort:lists[d.add].length+100});if(r.error){toast(r.error.code==='23505'?'Already on the list':denied(r.error)?DENIED:'Could not add. Try again.');return}inp.value='';toast('Added');loadAll()}
