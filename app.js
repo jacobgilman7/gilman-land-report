@@ -317,7 +317,9 @@ const trGroup=a=>['Buck','Doe','Fawn','Turkey'].includes(a)?a:'Other';
 const seasonOf=t=>{const d=new Date(t),y=d.getFullYear();return d.getMonth()>=6?y:y-1};
 const seasonName=y=>`${y}–${String((y+1)%100).padStart(2,'0')} season`;
 // sunrise and sunset for the local calendar day of t, so evening photos aren't measured against the next day
-function trLight(t){const d=new Date(t),noon=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),a=A.at(noon,land.lat,land.lng);
+const trSunDay={};
+function trLight(t){const d=new Date(t),key=`${land.lat},${land.lng},${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+ let a=trSunDay[key];if(!a){const x=A.at(new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),land.lat,land.lng);a=trSunDay[key]={sunrise:x.sunrise,sunset:x.sunset}}
  if(!a.sunrise||!a.sunset)return null;const s=(t-a.sunrise)/6e4,u=(a.sunset-t)/6e4;
  if(Math.abs(s)<=60)return 'Around sunrise';if(Math.abs(u)<=60)return 'Around sunset';if(s<0||u<0)return 'Dark';return s<=u?'Morning':'Afternoon'}
 function trVisits(){const ph=entries.filter(e=>e.kind==='photo'&&e.animal&&e.t).slice().sort((a,b)=>new Date(a.t)-new Date(b.t)),last={},out=[];
@@ -334,7 +336,7 @@ function trCount(vs,keyFn,order){const m=new Map(order.map(k=>[k,{label:k,n:0,by
  for(const v of vs){const k=keyFn(v);if(k==null){miss++;continue}if(!m.has(k))m.set(k,{label:k,n:0,by:{}});const r=m.get(k),g=trGroup(v.animal);r.n++;r.by[g]=(r.by[g]||0)+1}
  return{rows:[...m.values()],miss}}
 function trCard(title,sub,c,stack,missText){
- return `<section class="card trend"><h2>${esc(title)}</h2>${sub?`<p class="sub">${esc(sub)}</p>`:''}${trBars(c.rows,stack)}${c.miss?`<p class="note">${esc(missText.replace('N',c.miss))}</p>`:''}</section>`}
+ return `<section class="card trend"><h2>${esc(title)}</h2>${sub?`<p class="sub">${esc(sub)}</p>`:''}${trBars(c.rows,stack)}${c.miss?`<p class="note">${esc(missText.replace('N',c.miss===1?'1 visit':c.miss+' visits').replace(' visit have',' visit has'))}</p>`:''}</section>`}
 function renderTrends(){const all=trVisits(),st=ls.get('trends',{});
  const fill=(id,list,first)=>{const el=$(id);opts(el,list,first);if(st[id]!=null&&[...el.options].some(o=>o.value===st[id]))el.value=st[id]};
  fill('trAnimal',[...new Set([...FIX.animal,...all.map(v=>v.animal)])],'All animals');
@@ -353,13 +355,13 @@ function renderTrends(){const all=trVisits(),st=ls.get('trends',{});
  if(!vs.length){$('trCharts').innerHTML='';return}
  const wx=v=>v.e.weather||null,moonLit=v=>{const p=v.e.moon&&v.e.moon.litPct;return p==null?null:p<25?'Dark, under 25% lit':p<50?'25 to 50% lit':p<75?'50 to 75% lit':'Bright, 75% lit or more'};
  const temp=v=>{const f=wx(v)&&wx(v).tempF;return f==null?null:f<10?'Under 10°F':f<25?'10 to 24°F':f<40?'25 to 39°F':f<55?'40 to 54°F':f<70?'55 to 69°F':'70°F or warmer'};
- const NOWX='N visits have no weather yet. You can fill it in from Setup.';
+ const NOWX='N have no weather yet. You can fill it in from Setup.';
  const cams=trCount(vs,v=>v.camera,[]);cams.rows.sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label));
  $('trCharts').innerHTML=
   trCard('By camera','',cams,stack,'')+
-  trCard('Time of day','Measured from sunrise and sunset on the land, which shift through the season.',trCount(vs,v=>trLight(v.t),['Around sunrise','Morning','Afternoon','Around sunset','Dark']),stack,'N visits have no sunrise or sunset time.')+
-  trCard('Moon','How much of the moon was lit.',trCount(vs,moonLit,['Dark, under 25% lit','25 to 50% lit','50 to 75% lit','Bright, 75% lit or more']),stack,'N visits have no moon data.')+
-  trCard('Moon up or down','',trCount(vs,v=>v.e.moon&&v.e.moon.up!=null?(v.e.moon.up?'Moon up':'Moon down'):null,['Moon up','Moon down']),stack,'N visits have no moon data.')+
+  trCard('Time of day','Measured from sunrise and sunset on the land, which shift through the season.',trCount(vs,v=>trLight(v.t),['Around sunrise','Morning','Afternoon','Around sunset','Dark']),stack,'N have no sunrise or sunset time.')+
+  trCard('Moon','How much of the moon was lit.',trCount(vs,moonLit,['Dark, under 25% lit','25 to 50% lit','50 to 75% lit','Bright, 75% lit or more']),stack,'N have no moon data.')+
+  trCard('Moon up or down','',trCount(vs,v=>v.e.moon&&v.e.moon.up!=null?(v.e.moon.up?'Moon up':'Moon down'):null,['Moon up','Moon down']),stack,'N have no moon data.')+
   trCard('Temperature','At the land, for the hour of the photo.',trCount(vs,temp,['Under 10°F','10 to 24°F','25 to 39°F','40 to 54°F','55 to 69°F','70°F or warmer']),stack,NOWX)+
   trCard('Air pressure','Rising, falling or steady over the 3 hours before.',trCount(vs,v=>wx(v)&&wx(v).pressureTrend||null,['Rising','Steady','Falling']),stack,NOWX)+
   trCard('Wind','Where the wind was coming from.',trCount(vs,v=>{const w=wx(v);return !w||w.windMph==null?null:w.windMph<3?'Calm':w.windFrom},['Calm','N','NE','E','SE','S','SW','W','NW']),stack,NOWX)}
@@ -371,10 +373,13 @@ function entriesCsv(list){const head=['Type','Date','Time','Camera','Stand','Hun
   return [e.kind==='photo'?'Trail cam':'Stand sit',`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,`${pad(d.getHours())}:${pad(d.getMinutes())}`,e.camera,e.stand,e.hunter,e.animal,e.count,e.name,e.behavior,e.travel,e.note,
    w.tempF,w.windFrom,w.windMph,w.gustMph,w.cloudPct,w.precipIn,w.snowIn,w.pressureInHg,w.pressureTrend,w.pressureChange3hInHg,e.camera_temp_f,trLight(+d),e.sun&&e.sun.label,m.phase,m.litPct,m.up==null?null:m.up?'Yes':'No',e.t].map(csvCell).join(',')});
  return '﻿'+[head.map(csvCell).join(','),...rows].join('\r\n')}
-$('trCsv').addEventListener('click',()=>{if(!entries.length){toast('Nothing logged yet');return}
- const d=new Date(),name=`gilman-land-report-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.csv`,url=URL.createObjectURL(new Blob([entriesCsv(entries)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
- a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
- toast(loadFailed?`Downloaded the ${entries.length} entries saved on this phone`:`Downloaded ${entries.length} ${entries.length===1?'entry':'entries'}`)});
+$('trCsv').addEventListener('click',async()=>{if(!entries.length){toast('Nothing logged yet');return}
+ const d=new Date(),name=`gilman-land-report-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.csv`,csv=entriesCsv(entries),done=()=>toast(loadFailed?`Downloaded the ${entries.length} entries saved on this phone`:`Downloaded ${entries.length} ${entries.length===1?'entry':'entries'}`);
+ // the home-screen app on iPhone can't save a download, so hand the file to the share sheet there
+ const home=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+ if(home&&navigator.canShare&&typeof File==='function'){const f=new File([csv],name,{type:'text/csv'});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return}catch(e){if(e&&e.name==='AbortError')return}}}
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);done()});
 function route(){let p=parseView(location.hash.slice(1));
  if(!p){p=parseView(ls.get('view'))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
  const v=p.v,changed=v!==view||(v==='entry'&&p.id!==entryId);if(view&&changed)scrolls[view]=scrollY;view=v;entryId=p.id||null;ls.set('view',v==='entry'?'entry/'+entryId:v);
