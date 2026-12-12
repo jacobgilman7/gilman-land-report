@@ -14,3 +14,4 @@ create table if not exists plans (
 alter table plans enable row level security;
 drop policy if exists "signed in only" on plans;
 create policy "signed in only" on plans for all to authenticated using (true) with check (true);
+notify pgrst, 'reload schema';

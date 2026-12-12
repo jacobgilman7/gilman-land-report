@@ -21,7 +21,7 @@ const idb=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=
  const run=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
  return{get:k=>run('readonly',s=>s.get(k)).catch(()=>null),set:(k,v)=>run('readwrite',s=>s.put(v,k)).catch(()=>null),del:k=>run('readwrite',s=>s.delete(k)).catch(()=>null)}})();
 
-let sb=null,started=false,loadedOnce=false,lists={camera:[],stand:[],hunter:[],name:[]},entries=[],plantings=[],land=ls.get('land',C.land||{lat:44.4,lng:-89.8}),shown=40,armed=null,urls={};
+let sb=null,started=false,loadedOnce=false,loadFailed=false,lists={camera:[],stand:[],hunter:[],name:[]},entries=ls.get('entries',[]),plantings=[],land=ls.get('land',C.land||{lat:44.4,lng:-89.8}),shown=40,armed=null,urls={};
 const opts=(el,list,first)=>{const cur=el.value;el.innerHTML=(first!=null?`<option value="">${esc(first)}</option>`:'')+list.map(v=>`<option>${esc(v)}</option>`).join('');if([...el.options].some(o=>o.value===cur))el.value=cur};
 const hasOpt=(el,v)=>[...el.options].some(o=>o.value===v);
 // built-in names first, then names added under Setup (skipping repeats)
@@ -88,8 +88,8 @@ const DRAFT_KEYS=Object.keys(DRAFT);
 let sEdited=false;
 function saveDraft(k){const d={};for(const id of DRAFT[k]){const el=$(id);if(id==='sWhen'&&!sEdited)continue;d[id]=el.type==='checkbox'?el.checked:el.value}ls.set('draft.'+k,d)}
 function applyDraft(k){const d=ls.get('draft.'+k,null);if(!d)return false;
- for(const id of DRAFT[k]){if(!(id in d))continue;const el=$(id),v=d[id];if(el.type==='checkbox')el.checked=!!v;else if(el.tagName==='SELECT'){if(hasOpt(el,v))el.value=v}else el.value=v}
- if('sWhen' in d&&d.sWhen)sEdited=true;syncNew('p');syncNew('s');syncNone();if(k==='task'&&(d.tkTitle||d.tkId))showTaskForm(true);return true}
+ for(const id of DRAFT[k]){if(!(id in d))continue;const el=$(id),v=d[id];if(el.type==='checkbox')el.checked=!!v;else if(el.tagName==='SELECT'){if(id==='tkWhere'&&v&&!hasOpt(el,v))el.insertAdjacentHTML('beforeend',`<option>${esc(v)}</option>`);if(hasOpt(el,v))el.value=v}else el.value=v}
+ if('sWhen' in d&&d.sWhen)sEdited=true;syncNew('p');syncNew('s');syncNone();if(k==='task'&&(d.tkTitle||d.tkId||ls.get('tkOpen',false)))showTaskForm(true);return true}
 const clearDraft=k=>ls.del('draft.'+k);
 for(const [f,k] of Object.entries(FORM_OF)){$(f).addEventListener('input',()=>saveDraft(k));$(f).addEventListener('change',()=>saveDraft(k))}
 
@@ -189,7 +189,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  $('l-name').innerHTML=lists.name.length?lists.name.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="rm" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join(''):'<li><span class="muted">None yet</span></li>';
  opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
  opts($('fWhere'),[...names('camera'),...names('stand')],'All cameras and stands');opts($('fName'),names('name'),'All names');
- opts($('tkType'),PLAN_TYPES);opts($('tkWhere'),places(),'Anywhere');
+ opts($('tkType'),PLAN_TYPES);{const w=$('tkWhere').value;opts($('tkWhere'),places(),'Anywhere');if(w&&!hasOpt($('tkWhere'),w)){$('tkWhere').insertAdjacentHTML('beforeend',`<option>${esc(w)}</option>`);$('tkWhere').value=w}}
  for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+names('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if(hasOpt($(p+'Name'),cur))$(p+'Name').value=cur;syncNew(p)}
  renderEntry();renderPlanner()}
 const pday=k=>new Date(k+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
@@ -197,8 +197,8 @@ const pday=k=>new Date(k+'T12:00').toLocaleDateString([],{month:'short',day:'num
 // one entry, opened from History
 let entryId=null;
 function renderEntry(){if(view!=='entry')return;const e=entries.find(x=>x.id===entryId);
- if(!e){$('eTitle').textContent=loadedOnce?'Entry not found':'Loading…';$('barTitle').textContent='Entry';
-  $('eBody').innerHTML=loadedOnce?'<p class="sub">It may have been deleted. Go back to History to see the rest.</p>':'';return}
+ if(!e){const gone=loadedOnce,off=!gone&&loadFailed;$('eTitle').textContent=gone?'Entry not found':off?'No signal':'Loading…';$('barTitle').textContent='Entry';
+  $('eBody').innerHTML=gone?'<p class="sub">It may have been deleted. Go back to History to see the rest.</p>':off?'<p class="sub">This entry will show once the phone has signal.</p>':'';return}
  const photo=e.kind==='photo',m=e.moon||{},w=e.weather,u=urls[e.photo_path];
  $('eTitle').textContent=placeOf(e);$('barTitle').textContent=placeOf(e);
  const row=(k,v,cls)=>v?`<div class="row"><span>${esc(k)}</span><b${cls?` class="${cls}"`:''}>${esc(v)}</b></div>`:'';
@@ -248,23 +248,25 @@ $('pnToday').addEventListener('click',()=>{pnSel=todayKey();ls.set('pnSel',pnSel
 $('pnGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;pnSel=b.dataset.day;ls.set('pnSel',pnSel);renderPlanner()});
 {let sx=null,sy=null;$('pnCal').addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
  $('pnCal').addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)setMonth(pnMon.y,pnMon.m+(dx<0?1:-1))},{passive:true})}
-async function planWrite(q,ok){if(!sb||!q)return false;let r;try{r=await q}catch(e){r={error:e}}
+async function planWrite(q,ok,needRow){if(!sb||!q)return false;let r;try{r=await q}catch(e){r={error:e}}
+ if(!r.error&&needRow&&Array.isArray(r.data)&&!r.data.length){toast('That task was deleted on another phone.');await loadPlans();return true}
  if(r.error){toast(isMissing(r.error)?'The planner needs its one-time setup in Supabase first.':'Could not save. Check your signal and try again.');return false}
  if(ok)toast(ok);await loadPlans();return true}
 $('pnf').addEventListener('submit',async e=>{e.preventDefault();const v=$('pnNote').value.trim();if(!v){toast('Type a note first');return}
  if(await planWrite(sb&&sb.from('plans').insert({id:uuid(),kind:'note',day:pnSel,title:v.slice(0,200)}),'Note added')){$('pnNote').value='';clearDraft('note')}});
-function showTaskForm(on){$('tkf').hidden=!on;$('tkOpen').hidden=on;$('tkDel').hidden=!(on&&$('tkId').value)}
-function openTask(t){$('tkId').value=t?t.id:'';$('tkTitle').value=t?t.title:'';$('tkDate').value=t?t.day:pnSel;$('tkType').value=t&&hasOpt($('tkType'),t.category)?t.category:PLAN_TYPES[0];
+function showTaskForm(on){$('tkf').hidden=!on;$('tkOpen').hidden=on;$('tkDel').hidden=!(on&&$('tkId').value);$('tkGo').textContent=$('tkId').value?'Save changes':'Save task';ls.set('tkOpen',on)}
+function openTask(t){armed=null;$('tkId').value=t?t.id:'';$('tkTitle').value=t?t.title:'';$('tkDate').value=t?t.day:pnSel;$('tkType').value=t&&hasOpt($('tkType'),t.category)?t.category:PLAN_TYPES[0];
  if(t&&t.place&&!hasOpt($('tkWhere'),t.place))$('tkWhere').insertAdjacentHTML('beforeend',`<option>${esc(t.place)}</option>`);$('tkWhere').value=t&&t.place||'';
- $('tkGo').textContent=t?'Save changes':'Save task';showTaskForm(true);saveDraft('task');$('tkTitle').focus()}
+ showTaskForm(true);renderPlanner();saveDraft('task');$('tkTitle').focus()}
 function closeTask(){$('tkf').reset();$('tkId').value='';clearDraft('task');showTaskForm(false)}
 $('tkOpen').addEventListener('click',()=>openTask(null));
 $('tkCancel').addEventListener('click',closeTask);
 $('tkf').addEventListener('submit',async e=>{e.preventDefault();const title=$('tkTitle').value.trim(),day=$('tkDate').value,id=$('tkId').value;
  if(!title){toast('Say what needs doing');return}if(!day){toast('Pick a date');return}
  const row={title:title.slice(0,120),day,category:$('tkType').value||null,place:$('tkWhere').value||null};
- const q=sb&&(id?sb.from('plans').update(row).eq('id',id):sb.from('plans').insert({id:uuid(),kind:'task',done:false,...row}));
- if(await planWrite(q,id?'Task updated':'Task added'))closeTask()});
+ if(id&&!plans.some(x=>x.id===id)&&!pnMissing){toast('That task was deleted on another phone.');closeTask();return}
+ const q=sb&&(id?sb.from('plans').update(row).eq('id',id).select('id'):sb.from('plans').insert({id:uuid(),kind:'task',done:false,...row}));
+ if(await planWrite(q,id?'Task updated':'Task added',!!id))closeTask()});
 $('tkDel').addEventListener('click',async()=>{const id=$('tkId').value;if(!id)return;
  if(armed!==id){armed=id;renderPlanner();setTimeout(()=>{if(armed===id){armed=null;renderPlanner()}},4000);return}
  armed=null;if(await planWrite(sb&&sb.from('plans').delete().eq('id',id),'Task deleted'))closeTask()});
@@ -272,9 +274,9 @@ $('tkList').addEventListener('click',e=>{const b=e.target.closest('[data-tkedit]
 $('tkList').addEventListener('change',async e=>{const c=e.target.closest('[data-tkdone]');if(!c)return;const t=plans.find(x=>x.id===c.dataset.tkdone);if(!t)return;
  const was=t.done;t.done=c.checked;renderPlanner();if(!await planWrite(sb&&sb.from('plans').update({done:c.checked}).eq('id',t.id))){t.done=was;renderPlanner()}});
 async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.from('entries').select('*').order('t',{ascending:false}).limit(2000),sb.from('lists').select('*').order('sort').order('name'),sb.from('plantings').select('*').order('planted',{ascending:false}),sb.from('settings').select('*').eq('key','land')]);
- if(e.data)entries=e.data;if(l.data){lists={camera:[],stand:[],hunter:[],name:[]};l.data.forEach(x=>lists[x.kind]&&lists[x.kind].push(x))}if(p.data)plantings=p.data;
+ if(e.data){entries=e.data;ls.set('entries',entries.slice(0,300))}if(l.data){lists={camera:[],stand:[],hunter:[],name:[]};l.data.forEach(x=>lists[x.kind]&&lists[x.kind].push(x))}if(p.data)plantings=p.data;
  if(s.data&&s.data[0]){const v=s.data[0].value;if(v&&typeof v.lat==='number'){land={lat:v.lat,lng:v.lng};ls.set('land',land);if(document.activeElement!==$('lat')&&document.activeElement!==$('lng')){$('lat').value=v.lat;$('lng').value=v.lng}sky()}}
- const bad=[e,l,p,s].find(r=>r.error);if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':'Could not load: '+(bad.error.message||'check your signal'))}
+ const bad=[e,l,p,s].find(r=>r.error);loadFailed=!!bad;if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':'Could not load: '+(bad.error.message||'check your signal'))}
  loadPlans();render();if(!bad&&!loadedOnce){loadedOnce=true;for(const k of DRAFT_KEYS)applyDraft(k);render();if(view)requestAnimationFrame(()=>scrollTo(0,scrolls[view]||0))}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(d.pdel||armed===id){armed=null;
@@ -303,7 +305,7 @@ $('menuBtn').addEventListener('click',()=>menuOpen()?closeMenu(true):openMenu())
 $('menuClose').addEventListener('click',()=>closeMenu(true));
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))closeMenu(true);else if(e.target.closest('a'))closeMenu(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen())closeMenu(true)});
-const parseView=h=>{h=String(h||'');if(h.startsWith('entry/')&&h.length>6)return{v:'entry',id:decodeURIComponent(h.slice(6))};return VIEWS.includes(h)&&h!=='entry'?{v:h}:null};
+const parseView=h=>{h=String(h||'');if(h.startsWith('entry/')&&h.length>6){try{return{v:'entry',id:decodeURIComponent(h.slice(6))}}catch(e){return null}}return VIEWS.includes(h)&&h!=='entry'?{v:h}:null};
 function route(){let p=parseView(location.hash.slice(1));
  if(!p){p=parseView(ls.get('view'))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
  const v=p.v,changed=v!==view||(v==='entry'&&p.id!==entryId);if(view&&changed)scrolls[view]=scrollY;view=v;entryId=p.id||null;ls.set('view',v==='entry'?'entry/'+entryId:v);

@@ -83,13 +83,13 @@ main{padding:0 calc(var(--m) + var(--safe-r)) calc(40px + var(--safe-b)) calc(va
 .group{padding:4px 16px 16px;margin:16px 0 0;list-style:none;display:grid;gap:0}
 .ghead+.group{margin-top:0}
 .field{display:block;padding-top:12px;font-size:13px;font-weight:500;color:var(--on2)}
-.field select,.field input:not([type=checkbox]),.addrow input{display:block;width:100%;min-height:48px;margin-top:6px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);color:var(--on);font-size:17px;font-weight:400;-webkit-appearance:none;appearance:none}
+.field select,.field input:not([type=checkbox]),.addrow input{display:block;width:100%;min-height:48px;margin-top:6px;padding:10px 14px;border:1px solid #8a7868;border-radius:var(--r-sm);background:var(--card2);color:var(--on);font-size:17px;font-weight:400;-webkit-appearance:none;appearance:none}
 .field select{padding-right:36px;background:var(--card2) no-repeat right 14px center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23d5c3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .field input::placeholder,.addrow input::placeholder{color:#d5c3b8b3}
 .field select:focus,.field input:focus,.addrow input:focus{outline:none;border-color:var(--accent)}
 input[type=date],input[type=datetime-local]{color-scheme:dark}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding-top:12px;font-size:17px;color:var(--on)}
-input[role=switch]{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:#6b5d52;position:relative;cursor:pointer;transition:background .2s;margin:0}
+input[role=switch]{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:#8a7b68;position:relative;cursor:pointer;transition:background .2s;margin:0}
 input[role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0005;transition:transform .2s}
 input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::after{transform:translateX(20px)}
 
@@ -152,7 +152,7 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 .thumb{color:transparent;font-size:0;width:64px;height:48px;object-fit:cover;border-radius:var(--r-sm);flex:none;background:var(--card2);display:block;margin-top:22px}
 
 /* entry detail */
-.ephoto{display:block;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.ephoto{display:block;margin-bottom:16px;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .ephoto img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .ephoto.blank{aspect-ratio:4/3}
 .details .row{align-items:flex-start;padding:14px 0}
@@ -186,13 +186,13 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 .addrow .btn{width:auto;margin:0;padding:0 20px;min-height:48px}
 
 /* planner */
-.cal{padding:16px}
-.cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cal{padding:16px 10px;margin-inline:-8px}
+.cal-head{padding:0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cal-head .round{background:var(--card2)}
 .cal-title{display:grid;justify-items:center}
 .cal-title h2{font-size:20px;font-weight:600}
 .cal-title small{font-size:12px;color:var(--on2)}
-.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
 .week{margin-top:14px;font-size:13px;font-weight:500;color:var(--on2)}
 .week span{padding:4px 0}
 .days{margin-top:4px}
