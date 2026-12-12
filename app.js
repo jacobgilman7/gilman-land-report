@@ -42,9 +42,8 @@ function moonSvg(p,k){const waning=p>.5,rx=Math.abs(50*(2*k-1)),sw=k>.5?1:0;
 function sky(){const t=Date.now(),a=A.at(t,land.lat,land.lng);moonSvg(a.phaseVal,a.lit/100);
  $('today').textContent=new Date(t).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
  const s=sunParts(a);$('sunLine').innerHTML=s?`<b>${esc(s[0])}</b> ${esc(s[1])}`:'&nbsp;';
- $('moonLine').textContent=`${a.phase}, ${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
- $('fRise').textContent=tm(a.moonrise);$('fSet').textContent=tm(a.moonset);
- $('fOver').textContent=tmd(a.overhead,t);$('fUp').textContent=a.moonUp?'Up':'Down';$('fSunr').textContent=tm(a.sunrise);$('fSuns').textContent=tm(a.sunset);
+ $('moonLine').textContent=`Moon ${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
+ $('fPhase').textContent=a.phase;$('fSunr').textContent=tm(a.sunrise);$('fSuns').textContent=tm(a.sunset);
  $('landNow').textContent=`Using ${land.lat}, ${land.lng} for weather, sun and moon. In Google Maps, press and hold the middle of the land to see its two numbers.`}
 function skyFor(t){const a=A.at(t,land.lat,land.lng);return{sun:{sunrise:a.sunrise,sunset:a.sunset,minSinceSunrise:a.sinceSunrise??null,minUntilSunset:a.untilSunset??null,label:sunText(a)},
  moon:{phase:a.phase,phaseValue:a.phaseVal,litPct:a.lit,up:a.moonUp,rise:a.moonrise,set:a.moonset,overhead:a.overhead}}}
@@ -195,7 +194,7 @@ $('plDate').value=new Date().toLocaleDateString('en-CA');
 $('plf').addEventListener('submit',async e=>{e.preventDefault();if(!$('plDate').value){toast('Pick a planting date');return}const r=await sb.from('plantings').insert({plot:$('plPlot').value,crop:$('plCrop').value,planted:$('plDate').value});toast(r.error?'Could not save. Try again.':'Planting added');if(!r.error)clearDraft('plot');loadAll()});
 $('lf').addEventListener('submit',async e=>{e.preventDefault();const la=parseFloat($('lat').value),lo=parseFloat($('lng').value);if(!(la>=-90&&la<=90&&lo>=-180&&lo<=180)){toast('Enter two numbers, like 44.40 and -89.80');return}
  land={lat:+la.toFixed(5),lng:+lo.toFixed(5)};ls.set('land',land);sky();const r=await sb.from('settings').upsert({key:'land',value:land});toast(r.error?'Saved on this phone only. Try again with signal.':'Location saved')});
-$('signout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+const signOut=async()=>{await sb.auth.signOut();location.reload()};$('signout').addEventListener('click',signOut);$('menuSignout').addEventListener('click',signOut);
 
 // pages, menu and coming back to where you were
 let view=null,scrolls=ls.get('scroll',{});

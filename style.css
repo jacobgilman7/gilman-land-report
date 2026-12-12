@@ -1,16 +1,16 @@
-/* Gilman Land Report. Look and feel follows Apple's Human Interface Guidelines:
-   system font, grouped inset lists, large titles, 44pt+ tap targets, one tint colour (blaze orange),
-   light and dark mode, respect for the notch and home bar. */
-:root{color-scheme:light dark;
- --bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#e9e9ee,#2c2c2e);
- --ink:light-dark(#000,#fff);--ink2:light-dark(#6c6c70,#98989f);--sep:light-dark(#3c3c4333,#54545899);
- --tint:light-dark(#c2410c,#ff8a3d);--on-tint:light-dark(#fff,#000);--red:light-dark(#d70015,#ff453a);--green:light-dark(#1e6b3a,#30d158);
+/* Gilman Land Report. Look and feel follows Apple's Human Interface Guidelines (system font, grouped inset
+   cards, large titles, 44pt+ tap targets, notch and home bar respected) in Jacob's palette from his Stitch design:
+   forest green background, earth-toned cards, one calm brown accent. */
+:root{color-scheme:light;
+ --bg:#1f3a2c;--on-bg:#f4efe4;--on-bg2:#c9d3c6;--link-bg:#e9c79f;
+ --card:#f3ede2;--card2:#e2d8c6;--ink:#2a2118;--ink2:#6b5d4f;--sep:#2a211833;
+ --tint:#7a4e2d;--on-tint:#f4efe4;--red:#a3261b;--green:#3f7d4a;
  --r:12px;--pad:16px;
  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 html{background:var(--bg)}
-body{margin:0;background:var(--bg);min-height:100vh;color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);min-height:100vh;color:var(--on-bg);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
 [hidden]{display:none!important}
 h1,h2,p{margin:0}
 a{color:var(--tint)}
@@ -68,7 +68,7 @@ main{padding:0 calc(var(--pad) + var(--safe-r)) calc(40px + var(--safe-b)) calc(
 .field select{padding-right:24px;background:no-repeat right 2px center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .field input::placeholder{color:var(--ink2)}
 .field :focus-visible{outline:none}
-.field:focus-within{background:light-dark(#f7f7fa,#232325)}
+.field:focus-within{background:#ebe3d4}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:17px;color:var(--ink)}
 input[role=switch]{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:var(--card2);position:relative;cursor:pointer;transition:background .2s;margin:0}
 input[role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0003;transition:transform .2s}
@@ -100,12 +100,12 @@ input[role=switch]:focus-visible{outline:3px solid var(--tint);outline-offset:2p
 /* icons */
 .ic{flex:none;width:30px;height:30px;border-radius:7px;background:var(--tint);display:inline-block;position:relative}
 .ic::before{content:"";position:absolute;inset:6px;background:#fff;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-.ic-home{background:#8e8e93;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z'/%3E%3C/svg%3E")}
-.ic-cam{background:#0a84ff;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4l-2 3H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3l-2-3zm3 5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z'/%3E%3C/svg%3E")}
-.ic-sit{background:#c2410c;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 3h14v7H5zM7 11h2v10H7zm8 0h2v10h-2zM8 15h8v2H8z'/%3E%3C/svg%3E")}
-.ic-hist{background:#5e5ce6;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 110 20 10 10 0 010-20zm-1 4v7l5 3 1-1.6-4-2.4V6z'/%3E%3C/svg%3E")}
-.ic-plot{background:#248a3d;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 21v-7C6 14 3 11 3 5c5 0 8 2 8.5 6C12 7 15 4 21 4c0 6-3 9-8 9v8z'/%3E%3C/svg%3E")}
-.ic-set{background:#8e8e93;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2h4l.6 2.8 2 1 2.6-1.3 2.8 2.8-1.3 2.6.8 2.1H24v4h-2.5l-.8 2 1.3 2.6-2.8 2.8-2.6-1.3-2 .8L14 24h-4l-.6-2.8-2-.8-2.6 1.3L2 18.9l1.3-2.6-.8-2H0v-4h2.5l.8-2.1L2 5.6 4.8 2.8l2.6 1.3 2-1zm2 6.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'/%3E%3C/svg%3E")}
+.ic-home{background:#5b6b4f;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z'/%3E%3C/svg%3E")}
+.ic-cam{background:#7a4e2d;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4l-2 3H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3l-2-3zm3 5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z'/%3E%3C/svg%3E")}
+.ic-sit{background:#9a6a3a;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 3h14v7H5zM7 11h2v10H7zm8 0h2v10h-2zM8 15h8v2H8z'/%3E%3C/svg%3E")}
+.ic-hist{background:#4f5d6b;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 110 20 10 10 0 010-20zm-1 4v7l5 3 1-1.6-4-2.4V6z'/%3E%3C/svg%3E")}
+.ic-plot{background:#3f6b3a;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 21v-7C6 14 3 11 3 5c5 0 8 2 8.5 6C12 7 15 4 21 4c0 6-3 9-8 9v8z'/%3E%3C/svg%3E")}
+.ic-set{background:#6b6257;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2h4l.6 2.8 2 1 2.6-1.3 2.8 2.8-1.3 2.6.8 2.1H24v4h-2.5l-.8 2 1.3 2.6-2.8 2.8-2.6-1.3-2 .8L14 24h-4l-.6-2.8-2-.8-2.6 1.3L2 18.9l1.3-2.6-.8-2H0v-4h2.5l.8-2.1L2 5.6 4.8 2.8l2.6 1.3 2-1zm2 6.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'/%3E%3C/svg%3E")}
 
 /* home */
 .card{background:var(--card);border-radius:var(--r);padding:var(--pad);margin-top:16px}
@@ -144,7 +144,22 @@ input[role=switch]:focus-visible{outline:3px solid var(--tint);outline-offset:2p
 .plot li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;border-top:.5px solid var(--sep)}
 .plot li:first-child{border-top:0}
 
-.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translate(-50%,8px);background:light-dark(#1c1c1ef0,#f2f2f7f0);color:light-dark(#fff,#000);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:90vw;z-index:30;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translate(-50%,8px);background:#2a2118f0;color:#f4efe4;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:90vw;z-index:30;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .ok{color:var(--green);font-weight:600}
+
+/* text on the green background vs. on the cream cards */
+.sub,.ghead,.note,.boot{color:var(--on-bg2)}
+.link{color:var(--link-bg)}
+.bar-title,.menu-head,.large,.auth h1{color:var(--on-bg)}
+.menu-btn{color:var(--on-bg)}.menu-btn:active{background:#ffffff1f}
+.group,.card,.item,.plot,.action,.pending,.photo-pick,.secondary,.addrow input{color:var(--ink)}
+.group .link,.card .link{color:var(--tint)}
+.plot .sub,.card .sub,.group .note{color:var(--ink2)}
+.photo-pick,.secondary,.pending{color:var(--tint)}
+.action{background:var(--tint);color:var(--on-tint);min-height:72px;font-size:18px}
+.action .ic{background:#ffffff26}
+.action::after{filter:brightness(2)}
+.sky .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rows>li>.rowbtn{padding:0;min-height:52px}

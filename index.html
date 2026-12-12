@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1f3a2c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Land Report">
 <title>Gilman Land Report</title>
 <link rel="stylesheet" href="style.css">
@@ -63,13 +62,14 @@
   <div class="menu-head"><span>Menu</span><button type="button" class="link" id="menuClose">Done</button></div>
   <ul class="group rows">
    <li><a href="#home"><span class="ic ic-home" aria-hidden="true"></span>Home</a></li>
-   <li><a href="#photo"><span class="ic ic-cam" aria-hidden="true"></span>Add camera photo</a></li>
+   <li><a href="#photo"><span class="ic ic-cam" aria-hidden="true"></span>Add a trail cam photo</a></li>
    <li><a href="#sit"><span class="ic ic-sit" aria-hidden="true"></span>Log a stand sit</a></li>
    <li><a href="#history"><span class="ic ic-hist" aria-hidden="true"></span>History</a></li>
    <li><a href="#plots"><span class="ic ic-plot" aria-hidden="true"></span>Food plots</a></li>
   </ul>
   <ul class="group rows">
    <li><a href="#setup"><span class="ic ic-set" aria-hidden="true"></span>Setup</a></li>
+   <li><button type="button" class="rowbtn danger" id="menuSignout">Sign out</button></li>
   </ul>
  </nav>
 </div>
@@ -85,19 +85,17 @@
    <div><div class="sunline" id="sunLine">&nbsp;</div><div class="moonline" id="moonLine"></div></div>
   </div>
   <dl class="facts">
-   <div><dt>Sunrise</dt><dd id="fSunr">–</dd></div><div><dt>Sunset</dt><dd id="fSuns">–</dd></div>
-   <div><dt>Moonrise</dt><dd id="fRise">–</dd></div><div><dt>Moonset</dt><dd id="fSet">–</dd></div>
-   <div><dt>Moon overhead</dt><dd id="fOver">–</dd></div><div><dt>Moon now</dt><dd id="fUp">–</dd></div>
+   <div><dt>Sunrise</dt><dd id="fSunr">–</dd></div><div><dt>Sunset</dt><dd id="fSuns">–</dd></div><div><dt>Moon</dt><dd id="fPhase">–</dd></div>
   </dl>
  </div>
  <div class="actions">
-  <a class="action" href="#photo"><span class="ic ic-cam" aria-hidden="true"></span><span>Add camera photo</span></a>
+  <a class="action" href="#photo"><span class="ic ic-cam" aria-hidden="true"></span><span>Add a trail cam photo</span></a>
   <a class="action" href="#sit"><span class="ic ic-sit" aria-hidden="true"></span><span>Log a stand sit</span></a>
  </div>
 </section>
 
 <section class="view" id="v-photo" data-title="Add Photo">
- <h1 class="large">Add Camera Photo</h1>
+ <h1 class="large">Add a Trail Cam Photo</h1>
  <form id="pf" novalidate>
   <label class="photo-pick" id="pPick"><input id="pFile" type="file" accept="image/*"><span id="pPickText">Choose a Photo</span></label>
   <div class="photo" id="pPrev" hidden></div>
