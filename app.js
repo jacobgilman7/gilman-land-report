@@ -12,7 +12,8 @@ const DEFAULTS={
 const FIX={animal:['Buck','Doe','Fawn','Unknown','Turkey','Coyote'],behavior:['Feeding','Chasing','Passing through','Bedded'],
  travel:['N','NE','E','SE','S','SW','W','NW'],wind:['Calm','N','NE','E','SE','S','SW','W','NW'],plot:['Small plot','Large plot'],
  crop:['Clover','Alfalfa','Chicory','Brassicas','Turnips','Radish','Rape','Soybeans','Corn','Winter rye','Oats','Winter wheat','Peas','Other mix']};
-const VIEWS=['home','photo','sit','history','plots','setup'];
+const VIEWS=['home','photo','sit','history','plots','planner','setup','entry'];
+const PLAN_TYPES=['Planting','Food plot work','Stand work','Trail cams','Land work','Other'];
 
 const ls={get(k,d){try{const v=localStorage.getItem('glr.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('glr.'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('glr.'+k)}catch(e){}}};
 // small IndexedDB store, used to keep a picked photo when the app is closed before saving
@@ -38,11 +39,11 @@ function sunParts(a){if(a.sinceSunrise==null||a.untilSunset==null)return null;if
 function sunText(a){const p=sunParts(a);return p?p.join(' '):''}
 function moonSvg(p,k){const waning=p>.5,rx=Math.abs(50*(2*k-1)),sw=k>.5?1:0;
  const d=k<.01?'':k>.99?'M60,10 A50,50 0 1 1 59.99,10Z':`M60,10 A50,50 0 0 1 60,110 A${rx.toFixed(2)},50 0 0 ${sw} 60,10Z`;
- $('moon').innerHTML=`<circle cx="60" cy="60" r="50" fill="#1c2b22" stroke="#3d5a48" stroke-width="2"/>${d?`<path d="${d}" fill="#f4efd9" ${waning?'transform="translate(120,0) scale(-1,1)"':''}/>`:''}`}
+ $('moon').innerHTML=`<circle cx="60" cy="60" r="50" fill="#0b160d" stroke="#f5ba92" stroke-width="8"/>${d?`<path d="${d}" fill="#f5ba92" ${waning?'transform="translate(120,0) scale(-1,1)"':''}/>`:''}`}
 function sky(){const t=Date.now(),a=A.at(t,land.lat,land.lng);moonSvg(a.phaseVal,a.lit/100);
- $('today').textContent=new Date(t).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
- const s=sunParts(a);$('sunLine').innerHTML=s?`<b>${esc(s[0])}</b> ${esc(s[1])}`:'&nbsp;';
- $('moonLine').textContent=`Moon ${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
+ $('today').textContent=new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+ const s=sunParts(a);$('sunLine').innerHTML=s?`Right now: <b>${esc(s[0])}</b> ${esc(s[1])}`:'&nbsp;';
+ $('moonLine').textContent=`${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
  $('fPhase').textContent=a.phase;$('fSunr').textContent=tm(a.sunrise);$('fSuns').textContent=tm(a.sunset);
  $('landNow').textContent=`Using ${land.lat}, ${land.lng} for weather, sun and moon. In Google Maps, press and hold the middle of the land to see its two numbers.`}
 function skyFor(t){const a=A.at(t,land.lat,land.lng);return{sun:{sunrise:a.sunrise,sunset:a.sunset,minSinceSunrise:a.sinceSunrise??null,minUntilSunset:a.untilSunset??null,label:sunText(a)},
@@ -80,13 +81,15 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 // unsaved form input is kept on the phone, so leaving the app or closing it loses nothing
 const DRAFT={sit:['sHunter','sStand','sWhen','sWind','sNone','sAnimal','sCount','sName','sNewName','sBehavior','sTravel','sNote'],
  photo:['pCamera','pWhen','pAnimal','pCount','pName','pNewName','pBehavior','pTravel','pNote'],
- plot:['plPlot','plCrop','plDate'],hist:['fWhere','fAnimal','fName']};
-const FORM_OF={sf:'sit',pf:'photo',plf:'plot'};
+ plot:['plPlot','plCrop','plDate'],hist:['fWhere','fAnimal','fName'],
+ note:['pnNote'],task:['tkId','tkTitle','tkDate','tkType','tkWhere']};
+const FORM_OF={sf:'sit',pf:'photo',plf:'plot',pnf:'note',tkf:'task'};
+const DRAFT_KEYS=Object.keys(DRAFT);
 let sEdited=false;
 function saveDraft(k){const d={};for(const id of DRAFT[k]){const el=$(id);if(id==='sWhen'&&!sEdited)continue;d[id]=el.type==='checkbox'?el.checked:el.value}ls.set('draft.'+k,d)}
 function applyDraft(k){const d=ls.get('draft.'+k,null);if(!d)return false;
  for(const id of DRAFT[k]){if(!(id in d))continue;const el=$(id),v=d[id];if(el.type==='checkbox')el.checked=!!v;else if(el.tagName==='SELECT'){if(hasOpt(el,v))el.value=v}else el.value=v}
- if('sWhen' in d&&d.sWhen)sEdited=true;syncNew('p');syncNew('s');syncNone();return true}
+ if('sWhen' in d&&d.sWhen)sEdited=true;syncNew('p');syncNew('s');syncNone();if(k==='task'&&(d.tkTitle||d.tkId))showTaskForm(true);return true}
 const clearDraft=k=>ls.del('draft.'+k);
 for(const [f,k] of Object.entries(FORM_OF)){$(f).addEventListener('input',()=>saveDraft(k));$(f).addEventListener('change',()=>saveDraft(k))}
 
@@ -101,7 +104,7 @@ function stripCanvas(b){const W=b.width,H=b.height,c=document.createElement('can
 function parseStrip(txt){const t=txt.replace(/\s+/g,' '),dm=t.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/),tm2=t.match(/(\d{1,2})[:.]?(\d{2})\s*([AP])\.?\s*M/i),tf=t.match(/(-?\d{1,3})\s*°?\s*F\b/);
  if(!dm||!tm2)return null;let hh=+tm2[1]%12;if(/p/i.test(tm2[3]))hh+=12;const d=new Date(+dm[3],+dm[1]-1,+dm[2],hh,+tm2[2]);if(isNaN(d)||+tm2[2]>59)return null;return{when:d,tempF:tf?+tf[1]:null}}
 let pCur=null,pUp=null,pType='image/jpeg',pTemp=null,pUrl=null;
-function showPhoto(blob){if(pUrl)URL.revokeObjectURL(pUrl);pUrl=blob?URL.createObjectURL(blob):null;$('pPrev').hidden=!blob;$('pPrev').innerHTML=blob?`<img alt="Selected photo" src="${pUrl}">`:'';$('pPickText').textContent=blob?'Choose a Different Photo':'Choose a Photo'}
+function showPhoto(blob){if(pUrl)URL.revokeObjectURL(pUrl);pUrl=blob?URL.createObjectURL(blob):null;$('pPrev').hidden=!blob;$('pPrev').innerHTML=blob?`<img alt="Selected photo" src="${pUrl}">`:'';$('pPickText').textContent=blob?'Choose a different photo':'Choose photo from library'}
 function clearPhoto(){pCur=pUp=null;pTemp=null;pType='image/jpeg';showPhoto(null);$('pFile').value='';$('pWhenHint').textContent='';idb.del('photoDraft')}
 $('pFile').addEventListener('change',async()=>{const f=$('pFile').files[0];if(!f)return;const me={};pCur=me;pUp=f;pType=f.type||'image/jpeg';pTemp=null;showPhoto(f);
  $('pWhen').value='';$('pWhenHint').textContent='Reading the time on the photo…';idb.set('photoDraft',{blob:f,type:pType,tempF:null,hint:''});
@@ -128,7 +131,7 @@ $('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pUp){toast('P
   $('pSaved').innerHTML=`<span class="ok">Saved.</span> ${esc(wxLine(w))}.`;toast('Photo saved');
   const cam=$('pCamera').value;$('pf').reset();$('pCamera').value=cam;clearPhoto();syncNew('p');clearDraft('photo');await loadAll()}
  catch(err){toast('Could not save. Check your signal and try again.');$('pSaved').textContent='Not saved: '+(err.message||err)}
- finally{go.disabled=false;go.textContent='Save Photo'}});
+ finally{go.disabled=false;go.textContent='Save trail cam photo'}});
 
 // stand sit, with an outbox for weak signal in the stand
 const resetSit=()=>{$('sWhen').value=localInput(new Date());sEdited=false};$('sWhen').addEventListener('input',()=>sEdited=true);
@@ -153,35 +156,130 @@ setInterval(flush,30000);addEventListener('online',flush);
 // history
 ['fWhere','fAnimal','fName'].forEach(k=>$(k).addEventListener('change',()=>{shown=40;saveDraft('hist');render()}));
 $('more').addEventListener('click',()=>{shown+=40;render()});
-async function signed(paths){const need=paths.filter(p=>p&&!urls[p]);if(!need.length)return;const r=await sb.storage.from('photos').createSignedUrls(need,3600);(r.data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}
+const askedUrl=new Set();
+async function signed(paths){const need=paths.filter(p=>p&&!urls[p]&&!askedUrl.has(p));if(!need.length)return;need.forEach(p=>askedUrl.add(p));setTimeout(()=>need.forEach(p=>askedUrl.delete(p)),60000);const r=await sb.storage.from('photos').createSignedUrls(need,3600);(r.data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}
 function setupRows(k){const db=new Map(lists[k].map(r=>[String(r.name).trim().toLowerCase(),r])),def=new Set(DEFAULTS[k].map(x=>x.toLowerCase()));
  return names(k).map(n=>{const r=db.get(n.toLowerCase()),builtIn=def.has(n.toLowerCase());
   return `<li><span>${esc(n)}</span>${builtIn||!r?'<span class="muted">Built in</span>':`<button type="button" class="rm" data-ldel="${esc(r.id)}">${armed===r.id?'Tap again to remove':'Remove'}</button>`}</li>`}).join('')}
+const sameYear=t=>new Date(t).getFullYear()===new Date().getFullYear();
+const shortWhen=t=>{const d=new Date(t);return d.toLocaleDateString([],sameYear(t)?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})+' · '+tm(t)};
+const placeOf=e=>e.kind==='photo'?(e.camera||'Trail cam'):(e.stand||'Stand sit');
+const sawText=e=>e.nothing?'Saw nothing':[`${e.count} ${String(e.animal||'').toLowerCase()}`,e.name,e.behavior&&e.behavior.toLowerCase(),e.travel&&'heading '+e.travel].filter(Boolean).join(', ');
+const wxShort=w=>!w?'':[w.tempF!=null?w.tempF+'°F':'',w.windFrom?`${w.windFrom} ${w.windMph} mph`:''].filter(Boolean).join(' · ');
+let hKind=ls.get('hkind','');if(!['','sit','photo'].includes(hKind))hKind='';
+document.querySelectorAll('.pills [data-kind]').forEach(b=>b.addEventListener('click',()=>{hKind=b.dataset.kind;ls.set('hkind',hKind);shown=40;render()}));
 function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName').value;
- const rows=entries.filter(e=>(!fw||e.camera===fw||e.stand===fw)&&(!fa||e.animal===fa)&&(!fn||e.name===fn)),vis=rows.slice(0,shown);
- $('hCount').textContent=entries.length?`${rows.length} of ${entries.length} entries`:'Nothing logged yet. Add a camera photo or a stand sit to start.';
+ document.querySelectorAll('.pills [data-kind]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.kind===hKind)));
+ if(fw||fa||fn)$('hFilters').open=true;
+ const rows=entries.filter(e=>(!hKind||e.kind===hKind)&&(!fw||e.camera===fw||e.stand===fw)&&(!fa||e.animal===fa)&&(!fn||e.name===fn)),vis=rows.slice(0,shown);
+ $('hCount').textContent=entries.length?`${rows.length} of ${entries.length} entries`:'Nothing logged yet. Add a trail cam photo or a stand sit to start.';
  $('more').hidden=rows.length<=shown;
- $('hist').innerHTML=vis.map(e=>{const m=e.moon||{},u=urls[e.photo_path];return `<li class="item">
-  ${e.photo_path?(u?`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="thumb" alt="Camera photo" src="${esc(u)}" onerror="this.style.visibility='hidden'"></a>`:'<span class="thumb"></span>'):''}
-  <div class="body"><h3>${esc(e.nothing?'Sat, saw nothing':`${e.count} ${String(e.animal||'').toLowerCase()}${e.name?' · '+e.name:''}${e.behavior?' · '+e.behavior.toLowerCase():''}${e.travel?' · heading '+e.travel:''}`)}</h3>
-  <p>${esc(dt(e.t))} · ${esc(e.kind==='photo'?'Camera: '+e.camera:e.hunter+' at '+e.stand)}${e.wind_pick?esc(' · wind felt '+e.wind_pick):''}</p>
-  <p>${esc(wxLine(e.weather))}${e.camera_temp_f!=null?esc(' · camera read '+e.camera_temp_f+'°F'):''}</p><p>${esc([e.sun&&e.sun.label,m.phase?`${m.phase.toLowerCase()} ${m.litPct}%, moon ${m.up?'up':'down'}`:''].filter(Boolean).join(' · '))}</p>${e.note?`<p>Note: ${esc(e.note)}</p>`:''}</div>
-  <button type="button" class="rm" data-del="${esc(e.id)}">${armed===e.id?'Tap again to delete':'Delete'}</button></li>`}).join('');
- const need=vis.map(e=>e.photo_path).filter(p=>p&&!urls[p]);if(need.length&&sb)signed(need).then(render).catch(()=>{});
- $('plotCards').innerHTML=FIX.plot.map(p=>{const r=plantings.filter(x=>x.plot===p);return `<div class="plot"><h3>${esc(p)}</h3>${r.length?`<ul>${r.map(x=>`<li><span>${esc(x.crop)}, planted ${esc(new Date(x.planted+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}))}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul>`:'<p class="sub">No plantings logged yet.</p>'}</div>`}).join('');
+ $('hist').innerHTML=vis.map(e=>{const u=urls[e.photo_path],photo=e.kind==='photo';
+  const bits=[sawText(e),e.wind_pick&&'wind '+e.wind_pick,!photo&&e.hunter&&'Logged by '+e.hunter].filter(Boolean).join(' · ');
+  return `<li><a class="entry" href="#entry/${encodeURIComponent(e.id)}"><div class="body">
+  <div class="ehead"><span><svg class="i"><use href="#${photo?'i-cam':'i-sit'}"/></svg>${photo?'Trail cam':'Stand sit'}</span><time>${esc(shortWhen(e.t))}</time></div>
+  <h3>${esc(placeOf(e))}</h3><p>${esc(bits)}</p></div>
+  ${e.photo_path?(u?`<img class="thumb" alt="" src="${esc(u)}" onerror="this.style.visibility='hidden'">`:'<span class="thumb"></span>'):''}</a></li>`}).join('');
+ const need=vis.map(e=>e.photo_path).filter(p=>p&&!urls[p]&&!askedUrl.has(p));if(need.length&&sb)signed(need).then(()=>{if(need.some(p=>urls[p]))render()}).catch(()=>{});
+ $('plotCards').innerHTML=FIX.plot.map(p=>{const r=plantings.filter(x=>x.plot===p),crops=[...new Set(r.map(x=>x.crop))];
+  return `<div class="card plot"><header><h3>${esc(p)}</h3><span>${r.length?r.length+(r.length>1?' plantings':' planting'):''}</span></header>
+  <p class="sub">${esc(crops.length?crops.join(' & '):'No plantings logged yet.')}</p>
+  ${r.length?`<ul>${r.map(x=>`<li><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
  for(const k of ['hunter','stand','camera'])$('l-'+k).innerHTML=setupRows(k);
  $('l-name').innerHTML=lists.name.length?lists.name.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="rm" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join(''):'<li><span class="muted">None yet</span></li>';
  opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
  opts($('fWhere'),[...names('camera'),...names('stand')],'All cameras and stands');opts($('fName'),names('name'),'All names');
- for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+names('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if(hasOpt($(p+'Name'),cur))$(p+'Name').value=cur;syncNew(p)}}
+ opts($('tkType'),PLAN_TYPES);opts($('tkWhere'),places(),'Anywhere');
+ for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+names('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if(hasOpt($(p+'Name'),cur))$(p+'Name').value=cur;syncNew(p)}
+ renderEntry();renderPlanner()}
+const pday=k=>new Date(k+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+
+// one entry, opened from History
+let entryId=null;
+function renderEntry(){if(view!=='entry')return;const e=entries.find(x=>x.id===entryId);
+ if(!e){$('eTitle').textContent=loadedOnce?'Entry not found':'Loading…';$('barTitle').textContent='Entry';
+  $('eBody').innerHTML=loadedOnce?'<p class="sub">It may have been deleted. Go back to History to see the rest.</p>':'';return}
+ const photo=e.kind==='photo',m=e.moon||{},w=e.weather,u=urls[e.photo_path];
+ $('eTitle').textContent=placeOf(e);$('barTitle').textContent=placeOf(e);
+ const row=(k,v,cls)=>v?`<div class="row"><span>${esc(k)}</span><b${cls?` class="${cls}"`:''}>${esc(v)}</b></div>`:'';
+ $('eBody').innerHTML=(e.photo_path?(u?`<a class="ephoto" href="${esc(u)}" target="_blank" rel="noopener"><img alt="Trail cam photo from ${esc(placeOf(e))}" src="${esc(u)}" onerror="this.style.visibility='hidden'"></a>`:'<div class="ephoto blank"></div>'):'')+
+  `<article class="card details"><div class="rows">${row('Entry type',photo?'Trail cam':'Stand sit','accent')}${row('Date & time',shortWhen(e.t))}${photo?row('Camera',e.camera):row('Logged by',e.hunter)}
+  ${row('Seen',sawText(e))}${row('Wind felt',e.wind_pick)}${row('Conditions',w?wxShort(w):'Not filled in yet')}
+  ${w&&w.pressureInHg?row('Pressure',w.pressureInHg.toFixed(2)+' inHg'+(w.pressureTrend?', '+w.pressureTrend.toLowerCase():'')):''}${w&&w.cloudPct!=null?row('Sky',w.cloudPct+'% cloud'+(w.precipIn?', '+w.precipIn+' in rain':'')+(w.snowIn?', '+w.snowIn+' in snow':'')):''}
+  ${e.camera_temp_f!=null?row('Camera read',e.camera_temp_f+'°F'):''}${row('Sun',e.sun&&e.sun.label)}${m.phase?row('Moon',`${m.phase}, ${m.litPct}% lit, ${m.up?'up':'down'}`):''}</div>
+  ${e.note?`<div class="stack"><span>Notes</span><p>${esc(e.note)}</p></div>`:''}</article>
+  <button type="button" class="btn secondary danger-btn" data-del="${esc(e.id)}">${armed===e.id?'Tap again to delete':'Delete entry'}</button>`;
+ if(e.photo_path&&!u&&sb&&!askedUrl.has(e.photo_path))signed([e.photo_path]).then(()=>{if(urls[e.photo_path])renderEntry()}).catch(()=>{})}
+
+// planner: month calendar with day notes, and a shared task list
+let plans=ls.get('plans',[]),pnMissing=false;
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayKey=()=>dkey(new Date());
+let pnSel=ls.get('pnSel',null);if(!/^\d{4}-\d\d-\d\d$/.test(pnSel||''))pnSel=todayKey();
+let pnMon=ls.get('pnMon',null);if(!pnMon||typeof pnMon.y!=='number'){const d=new Date(pnSel+'T12:00');pnMon={y:d.getFullYear(),m:d.getMonth()}}
+function places(){const out=[],seen=new Set();for(const n of [...names('stand'),...FIX.plot]){const k=n.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(n)}}return out}
+const isMissing=er=>{const m=((er&&er.code)||'')+' '+((er&&er.message)||'');return /42P01|PGRST205/.test(m)||/plans/.test(m)&&/does not exist|schema cache|could not find/i.test(m)};
+async function loadPlans(){if(!sb)return;try{const r=await sb.from('plans').select('*').order('day');
+  if(r.error){pnMissing=isMissing(r.error)}else if(r.data){pnMissing=false;plans=r.data;ls.set('plans',plans)}}catch(e){}renderPlanner()}
+function setMonth(y,m){const d=new Date(y,m,1);pnMon={y:d.getFullYear(),m:d.getMonth()};ls.set('pnMon',pnMon);renderPlanner()}
+function renderPlanner(){
+ $('pnSetup').hidden=!pnMissing;$('pnSetup').textContent=pnMissing?"The planner needs a one-time setup in Supabase before it can save. Until then, nothing here is shared.":'';
+ const {y,m}=pnMon,first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),tk=todayKey();
+ const busy=new Set(plans.filter(p=>!(p.kind==='task'&&p.done)).map(p=>p.day));
+ $('pnMonth').textContent=new Date(y,m,1).toLocaleDateString([],{month:'long',year:'numeric'});
+ let h='';for(let i=0;i<first;i++)h+='<span></span>';
+ for(let d=1;d<=dim;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`,dot=busy.has(k);
+  h+=`<button type="button" class="day${k===pnSel?' sel':''}${k===tk?' today':''}" data-day="${k}" aria-pressed="${k===pnSel}" aria-label="${esc(new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}))}${k===tk?', today':''}${dot?', has plans':''}"><span>${d}</span>${dot?'<i></i>':'<i class="dot-none"></i>'}</button>`}
+ $('pnGrid').innerHTML=h;
+ $('pnDay').textContent=new Date(pnSel+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ const notes=plans.filter(p=>p.kind==='note'&&p.day===pnSel),due=plans.filter(p=>p.kind==='task'&&p.day===pnSel);
+ $('pnNotes').innerHTML=(notes.map(n=>`<li><span>${esc(n.title)}</span><button type="button" class="rm" data-pldel="${esc(n.id)}">${armed===n.id?'Tap again to remove':'Remove'}</button></li>`).join('')+
+  due.map(t=>`<li class="task"><span>Task: ${esc(t.title)}${t.done?' (done)':''}</span></li>`).join(''))||'<li class="empty">No notes for this day yet.</li>';
+ const tasks=plans.filter(p=>p.kind==='task').sort((a,b)=>a.done-b.done||(a.done?b.day.localeCompare(a.day):a.day.localeCompare(b.day)));
+ const open=tasks.filter(t=>!t.done).length;
+ $('tkCount').textContent=tasks.length?`${open} open`:'';
+ $('tkList').innerHTML=tasks.map(t=>{const late=!t.done&&t.day<tk;return `<li class="${t.done?'done':''}${late?' late':''}">
+  <label class="chk"><input type="checkbox" data-tkdone="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done: ${esc(t.title)}"></label>
+  <button type="button" class="tbody" data-tkedit="${esc(t.id)}"><b>${esc(t.title)}</b><span><em>${esc(pday(t.day))}${late?', past due':''}</em>${t.category?' · '+esc(t.category):''}${t.place?' · '+esc(t.place):''}</span></button></li>`}).join('')||'<li class="empty">No tasks yet. Add one for planting, stand work or anything else on the land.</li>';
+ $('tkDel').textContent=armed&&armed===$('tkId').value?'Tap again to delete':'Delete task'}
+$('pnPrev').addEventListener('click',()=>setMonth(pnMon.y,pnMon.m-1));
+$('pnNext').addEventListener('click',()=>setMonth(pnMon.y,pnMon.m+1));
+$('pnToday').addEventListener('click',()=>{pnSel=todayKey();ls.set('pnSel',pnSel);const d=new Date();setMonth(d.getFullYear(),d.getMonth())});
+$('pnGrid').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;pnSel=b.dataset.day;ls.set('pnSel',pnSel);renderPlanner()});
+{let sx=null,sy=null;$('pnCal').addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+ $('pnCal').addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)setMonth(pnMon.y,pnMon.m+(dx<0?1:-1))},{passive:true})}
+async function planWrite(q,ok){if(!sb||!q)return false;let r;try{r=await q}catch(e){r={error:e}}
+ if(r.error){toast(isMissing(r.error)?'The planner needs its one-time setup in Supabase first.':'Could not save. Check your signal and try again.');return false}
+ if(ok)toast(ok);await loadPlans();return true}
+$('pnf').addEventListener('submit',async e=>{e.preventDefault();const v=$('pnNote').value.trim();if(!v){toast('Type a note first');return}
+ if(await planWrite(sb&&sb.from('plans').insert({id:uuid(),kind:'note',day:pnSel,title:v.slice(0,200)}),'Note added')){$('pnNote').value='';clearDraft('note')}});
+function showTaskForm(on){$('tkf').hidden=!on;$('tkOpen').hidden=on;$('tkDel').hidden=!(on&&$('tkId').value)}
+function openTask(t){$('tkId').value=t?t.id:'';$('tkTitle').value=t?t.title:'';$('tkDate').value=t?t.day:pnSel;$('tkType').value=t&&hasOpt($('tkType'),t.category)?t.category:PLAN_TYPES[0];
+ if(t&&t.place&&!hasOpt($('tkWhere'),t.place))$('tkWhere').insertAdjacentHTML('beforeend',`<option>${esc(t.place)}</option>`);$('tkWhere').value=t&&t.place||'';
+ $('tkGo').textContent=t?'Save changes':'Save task';showTaskForm(true);saveDraft('task');$('tkTitle').focus()}
+function closeTask(){$('tkf').reset();$('tkId').value='';clearDraft('task');showTaskForm(false)}
+$('tkOpen').addEventListener('click',()=>openTask(null));
+$('tkCancel').addEventListener('click',closeTask);
+$('tkf').addEventListener('submit',async e=>{e.preventDefault();const title=$('tkTitle').value.trim(),day=$('tkDate').value,id=$('tkId').value;
+ if(!title){toast('Say what needs doing');return}if(!day){toast('Pick a date');return}
+ const row={title:title.slice(0,120),day,category:$('tkType').value||null,place:$('tkWhere').value||null};
+ const q=sb&&(id?sb.from('plans').update(row).eq('id',id):sb.from('plans').insert({id:uuid(),kind:'task',done:false,...row}));
+ if(await planWrite(q,id?'Task updated':'Task added'))closeTask()});
+$('tkDel').addEventListener('click',async()=>{const id=$('tkId').value;if(!id)return;
+ if(armed!==id){armed=id;renderPlanner();setTimeout(()=>{if(armed===id){armed=null;renderPlanner()}},4000);return}
+ armed=null;if(await planWrite(sb&&sb.from('plans').delete().eq('id',id),'Task deleted'))closeTask()});
+$('tkList').addEventListener('click',e=>{const b=e.target.closest('[data-tkedit]');if(b){const t=plans.find(x=>x.id===b.dataset.tkedit);if(t)openTask(t)}});
+$('tkList').addEventListener('change',async e=>{const c=e.target.closest('[data-tkdone]');if(!c)return;const t=plans.find(x=>x.id===c.dataset.tkdone);if(!t)return;
+ const was=t.done;t.done=c.checked;renderPlanner();if(!await planWrite(sb&&sb.from('plans').update({done:c.checked}).eq('id',t.id))){t.done=was;renderPlanner()}});
 async function loadAll(){if(!sb)return;const [e,l,p,s]=await Promise.all([sb.from('entries').select('*').order('t',{ascending:false}).limit(2000),sb.from('lists').select('*').order('sort').order('name'),sb.from('plantings').select('*').order('planted',{ascending:false}),sb.from('settings').select('*').eq('key','land')]);
  if(e.data)entries=e.data;if(l.data){lists={camera:[],stand:[],hunter:[],name:[]};l.data.forEach(x=>lists[x.kind]&&lists[x.kind].push(x))}if(p.data)plantings=p.data;
  if(s.data&&s.data[0]){const v=s.data[0].value;if(v&&typeof v.lat==='number'){land={lat:v.lat,lng:v.lng};ls.set('land',land);if(document.activeElement!==$('lat')&&document.activeElement!==$('lng')){$('lat').value=v.lat;$('lng').value=v.lng}sky()}}
  const bad=[e,l,p,s].find(r=>r.error);if(bad){console.error(bad.error);toast(navigator.onLine===false?'No signal. Your picks still work, and sits save on this phone.':'Could not load: '+(bad.error.message||'check your signal'))}
- render();if(!bad&&!loadedOnce){loadedOnce=true;for(const k of ['sit','photo','plot','hist'])applyDraft(k);render();if(view)requestAnimationFrame(()=>scrollTo(0,scrolls[view]||0))}}
+ loadPlans();render();if(!bad&&!loadedOnce){loadedOnce=true;for(const k of DRAFT_KEYS)applyDraft(k);render();if(view)requestAnimationFrame(()=>scrollTo(0,scrolls[view]||0))}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- const id=d.del||d.ldel||d.pdel;if(id){if(d.pdel||armed===id){armed=null;
-   if(d.del){const row=entries.find(x=>x.id===id);await sb.from('entries').delete().eq('id',id);if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path])}
+ const id=d.del||d.ldel||d.pdel||d.pldel;if(id){if(d.pdel||armed===id){armed=null;
+   if(d.pldel){await planWrite(sb.from('plans').delete().eq('id',id),'Removed');return}
+   if(d.del){const row=entries.find(x=>x.id===id);const r=await sb.from('entries').delete().eq('id',id);if(r&&r.error){toast('Could not delete. Check your signal and try again.');return}if(row&&row.photo_path)await sb.storage.from('photos').remove([row.photo_path]);entries=entries.filter(x=>x.id!==id);if(view==='entry')location.hash='#history'}
    if(d.ldel)await sb.from('lists').delete().eq('id',id);if(d.pdel)await sb.from('plantings').delete().eq('id',id);toast('Removed');loadAll()}
   else{armed=id;render();setTimeout(()=>{if(armed===id){armed=null;render()}},4000)}return}
  if(d.add){const inp=$('a-'+d.add),v=inp.value.trim();if(!v)return;if(names(d.add).some(n=>n.toLowerCase()===v.toLowerCase())){toast('Already on the list');return}
@@ -205,12 +303,17 @@ $('menuBtn').addEventListener('click',()=>menuOpen()?closeMenu(true):openMenu())
 $('menuClose').addEventListener('click',()=>closeMenu(true));
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))closeMenu(true);else if(e.target.closest('a'))closeMenu(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen())closeMenu(true)});
-function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:null;
- if(!v){v=VIEWS.includes(ls.get('view'))?ls.get('view'):'home';if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+v)}
- const changed=v!==view;if(view&&changed)scrolls[view]=scrollY;view=v;ls.set('view',v);
+const parseView=h=>{h=String(h||'');if(h.startsWith('entry/')&&h.length>6)return{v:'entry',id:decodeURIComponent(h.slice(6))};return VIEWS.includes(h)&&h!=='entry'?{v:h}:null};
+function route(){let p=parseView(location.hash.slice(1));
+ if(!p){p=parseView(ls.get('view'))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
+ const v=p.v,changed=v!==view||(v==='entry'&&p.id!==entryId);if(view&&changed)scrolls[view]=scrollY;view=v;entryId=p.id||null;ls.set('view',v==='entry'?'entry/'+entryId:v);
+ if(changed&&armed){armed=null}
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('show',s.id==='v-'+v));
- document.querySelectorAll('#menu a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- $('barTitle').textContent=$('v-'+v).dataset.title;closeMenu(false);
+ const navTo=v==='entry'?'history':v;
+ document.querySelectorAll('#menu a').forEach(a=>a.getAttribute('href')==='#'+navTo?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ $('barBack').hidden=v!=='entry';$('barTitle').textContent=$('v-'+v).dataset.title;closeMenu(false);
+ if(v==='entry'){if(changed)scrolls.entry=0;renderEntry()}
+ if(v==='planner')renderPlanner();
  if(changed)requestAnimationFrame(()=>{scrollTo(0,scrolls[v]||0);onScroll()})}
 addEventListener('hashchange',route);
 function onScroll(){$('app').querySelector('.bar').classList.toggle('scrolled',scrollY>36);if(view)scrolls[view]=scrollY}
@@ -222,7 +325,7 @@ addEventListener('pagehide',persist);
 function showLogin(msg){$('v-boot').hidden=true;$('app').hidden=true;$('v-login').hidden=false;$('email').value=ls.get('email','');
  if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true;$('lnkRow').hidden=true}}
 function start(){if(started)return;started=true;$('v-boot').hidden=true;$('v-login').hidden=true;$('app').hidden=false;
- render();for(const k of ['sit','photo','plot','hist'])applyDraft(k);
+ render();for(const k of DRAFT_KEYS)applyDraft(k);
  if(!$('sHunter').value&&last.hunter&&hasOpt($('sHunter'),last.hunter))$('sHunter').value=last.hunter;
  if(!$('sStand').value&&last.stand&&hasOpt($('sStand'),last.stand))$('sStand').value=last.stand;
  if(!sEdited)resetSit();route();restorePhoto();loadAll().then(flush);
