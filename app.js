@@ -84,7 +84,7 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 // unsaved form input is kept on the phone, so leaving the app or closing it loses nothing
 const DRAFT={sit:['sHunter','sStand','sWhen','sWind','sNone','sAnimal','sCount','sName','sNewName','sBehavior','sTravel','sNote'],
  photo:['pCamera','pWhen','pAnimal','pCount','pName','pNewName','pBehavior','pTravel','pNote'],
- plot:['plPlot','plCrop','plDate'],hist:['fWhere','fAnimal','fName'],
+ plot:['plPlot','plCrop','plDate','plNote'],hist:['fWhere','fAnimal','fName'],
  note:['pnNote'],task:['tkId','tkTitle','tkDate','tkType','tkWhere']};
 const FORM_OF={sf:'sit',pf:'photo',plf:'plot',pnf:'note',tkf:'task'};
 const DRAFT_KEYS=Object.keys(DRAFT);
@@ -187,7 +187,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  $('plotCards').innerHTML=FIX.plot.map(p=>{const r=plantings.filter(x=>x.plot===p),crops=[...new Set(r.map(x=>x.crop))];
   return `<div class="card plot"><header><h3>${esc(p)}</h3><span>${r.length?r.length+(r.length>1?' plantings':' planting'):''}</span></header>
   <p class="sub">${esc(crops.length?crops.join(' & '):'No plantings logged yet.')}</p>
-  ${r.length?`<ul>${r.map(x=>`<li><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
+  ${r.length?`<ul>${r.map(x=>`<li><span class="pl"><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span>${x.notes?`<span class="pnote">${esc(x.notes)}</span>`:''}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">Remove</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
  for(const k of ['hunter','stand','camera'])$('l-'+k).innerHTML=setupRows(k);
  $('l-name').innerHTML=lists.name.length?lists.name.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="rm" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join(''):'<li><span class="muted">None yet</span></li>';
  opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
@@ -228,15 +228,15 @@ function setMonth(y,m){const d=new Date(y,m,1);pnMon={y:d.getFullYear(),m:d.getM
 function renderPlanner(){
  $('pnSetup').hidden=!pnMissing;$('pnSetup').textContent=pnMissing?"The planner needs a one-time setup in Supabase before it can save. Until then, nothing here is shared.":'';
  const {y,m}=pnMon,first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),tk=todayKey();
- const busy=new Set(plans.filter(p=>!(p.kind==='task'&&p.done)).map(p=>p.day));
+ const busy=new Set([...plans.filter(p=>!(p.kind==='task'&&p.done)).map(p=>p.day),...plantings.map(p=>p.planted)]);
  $('pnMonth').textContent=new Date(y,m,1).toLocaleDateString([],{month:'long',year:'numeric'});
  let h='';for(let i=0;i<first;i++)h+='<span></span>';
  for(let d=1;d<=dim;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`,dot=busy.has(k);
   h+=`<button type="button" class="day${k===pnSel?' sel':''}${k===tk?' today':''}" data-day="${k}" aria-pressed="${k===pnSel}" aria-label="${esc(new Date(k+'T12:00').toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}))}${k===tk?', today':''}${dot?', has plans':''}"><span>${d}</span>${dot?'<i></i>':'<i class="dot-none"></i>'}</button>`}
  $('pnGrid').innerHTML=h;
  $('pnDay').textContent=new Date(pnSel+'T12:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'});
- const notes=plans.filter(p=>p.kind==='note'&&p.day===pnSel),due=plans.filter(p=>p.kind==='task'&&p.day===pnSel);
- $('pnNotes').innerHTML=(notes.map(n=>`<li><span>${esc(n.title)}</span><button type="button" class="rm" data-pldel="${esc(n.id)}">${armed===n.id?'Tap again to remove':'Remove'}</button></li>`).join('')+
+ const notes=plans.filter(p=>p.kind==='note'&&p.day===pnSel),due=plans.filter(p=>p.kind==='task'&&p.day===pnSel),sown=plantings.filter(p=>p.planted===pnSel);
+ $('pnNotes').innerHTML=(sown.map(p=>`<li class="plant"><span class="pl"><span><b>Planted</b> ${esc(p.crop)}, ${esc(p.plot)}</span>${p.notes?`<span class="pnote">${esc(p.notes)}</span>`:''}</span></li>`).join('')+notes.map(n=>`<li><span>${esc(n.title)}</span><button type="button" class="rm" data-pldel="${esc(n.id)}">${armed===n.id?'Tap again to remove':'Remove'}</button></li>`).join('')+
   due.map(t=>`<li class="task"><span>Task: ${esc(t.title)}${t.done?' (done)':''}</span></li>`).join(''))||'<li class="empty">No notes for this day yet.</li>';
  const tasks=plans.filter(p=>p.kind==='task').sort((a,b)=>a.done-b.done||(a.done?b.day.localeCompare(a.day):a.day.localeCompare(b.day)));
  const open=tasks.filter(t=>!t.done).length;
@@ -294,7 +294,9 @@ $('fillWx').addEventListener('click',async()=>{const miss=entries.filter(e=>!e.w
  let ok=0;for(const e of miss){$('fillMsg').textContent=`Filling ${ok+1} of ${miss.length}…`;try{const w=await weather(+new Date(e.t));const r=await sb.from('entries').update({weather:w}).eq('id',e.id);if(!r.error)ok++}catch(err){}}
  $('fillMsg').textContent=`Filled ${ok} of ${miss.length}.`+(ok<miss.length?' The rest can be tried again later.':'');loadAll()});
 $('plDate').value=new Date().toLocaleDateString('en-CA');
-$('plf').addEventListener('submit',async e=>{e.preventDefault();if(!$('plDate').value){toast('Pick a planting date');return}const r=await sb.from('plantings').insert({plot:$('plPlot').value,crop:$('plCrop').value,planted:$('plDate').value});toast(r.error?(denied(r.error)?DENIED:'Could not save. Try again.'):'Planting added');if(!r.error)clearDraft('plot');loadAll()});
+$('plf').addEventListener('submit',async e=>{e.preventDefault();if(!$('plDate').value){toast('Pick a planting date');return}const n=$('plNote').value.trim(),row={plot:$('plPlot').value,crop:$('plCrop').value,planted:$('plDate').value};if(n)row.notes=n;
+ const r=await sb.from('plantings').insert(row);const er=r.error,m=er?((er.code||'')+' '+(er.message||'')):'';
+ toast(!er?'Planting added':denied(er)?DENIED:/PGRST204|42703/.test(m)||/notes/.test(m)&&/column|schema cache/i.test(m)?'Notes need a one-time setup in Supabase first. Clear the notes box to save without them.':'Could not save. Try again.');if(!er){$('plNote').value='';clearDraft('plot')}loadAll()});
 $('lf').addEventListener('submit',async e=>{e.preventDefault();const la=parseFloat($('lat').value),lo=parseFloat($('lng').value);if(!(la>=-90&&la<=90&&lo>=-180&&lo<=180)){toast('Enter two numbers, like 44.40 and -89.80');return}
  land={lat:+la.toFixed(5),lng:+lo.toFixed(5)};ls.set('land',land);sky();const r=await sb.from('settings').upsert({key:'land',value:land});toast(r.error?(denied(r.error)?DENIED:'Saved on this phone only. Try again with signal.'):'Location saved')});
 const signOut=async()=>{await sb.auth.signOut();location.reload()};$('signout').addEventListener('click',signOut);$('menuSignout').addEventListener('click',signOut);
