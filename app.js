@@ -33,13 +33,15 @@ const dt=t=>new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'nu
 function toast(m){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),2800)}
 
 // sun and moon
-function sunText(a){if(a.sinceSunrise==null||a.untilSunset==null)return '';if(a.sinceSunrise<0)return `${-a.sinceSunrise} min before sunrise`;if(a.untilSunset<0)return `${-a.untilSunset} min after sunset`;return a.sinceSunrise<=a.untilSunset?`${a.sinceSunrise} min after sunrise`:`${a.untilSunset} min before sunset`}
+const dur=m=>m<60?`${m} min`:`${Math.floor(m/60)} hr${m%60?` ${m%60} min`:''}`;
+function sunParts(a){if(a.sinceSunrise==null||a.untilSunset==null)return null;if(a.sinceSunrise<0)return[dur(-a.sinceSunrise),'before sunrise'];if(a.untilSunset<0)return[dur(-a.untilSunset),'after sunset'];return a.sinceSunrise<=a.untilSunset?[dur(a.sinceSunrise),'after sunrise']:[dur(a.untilSunset),'before sunset']}
+function sunText(a){const p=sunParts(a);return p?p.join(' '):''}
 function moonSvg(p,k){const waning=p>.5,rx=Math.abs(50*(2*k-1)),sw=k>.5?1:0;
  const d=k<.01?'':k>.99?'M60,10 A50,50 0 1 1 59.99,10Z':`M60,10 A50,50 0 0 1 60,110 A${rx.toFixed(2)},50 0 0 ${sw} 60,10Z`;
  $('moon').innerHTML=`<circle cx="60" cy="60" r="50" fill="#1c2b22" stroke="#3d5a48" stroke-width="2"/>${d?`<path d="${d}" fill="#f4efd9" ${waning?'transform="translate(120,0) scale(-1,1)"':''}/>`:''}`}
 function sky(){const t=Date.now(),a=A.at(t,land.lat,land.lng);moonSvg(a.phaseVal,a.lit/100);
  $('today').textContent=new Date(t).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
- const s=sunText(a).match(/^(\d+)(.*)$/);$('sunLine').innerHTML=s?`<b>${s[1]}</b>${esc(s[2])}`:'&nbsp;';
+ const s=sunParts(a);$('sunLine').innerHTML=s?`<b>${esc(s[0])}</b> ${esc(s[1])}`:'&nbsp;';
  $('moonLine').textContent=`${a.phase}, ${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
  $('fRise').textContent=tm(a.moonrise);$('fSet').textContent=tm(a.moonset);
  $('fOver').textContent=tmd(a.overhead,t);$('fUp').textContent=a.moonUp?'Up':'Down';$('fSunr').textContent=tm(a.sunrise);$('fSuns').textContent=tm(a.sunset);
