@@ -162,7 +162,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  $('hCount').textContent=entries.length?`${rows.length} of ${entries.length} entries`:'Nothing logged yet. Add a camera photo or a stand sit to start.';
  $('more').hidden=rows.length<=shown;
  $('hist').innerHTML=vis.map(e=>{const m=e.moon||{},u=urls[e.photo_path];return `<li class="item">
-  ${e.photo_path?(u?`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="thumb" alt="Camera photo" src="${esc(u)}"></a>`:'<span class="thumb"></span>'):''}
+  ${e.photo_path?(u?`<a href="${esc(u)}" target="_blank" rel="noopener"><img class="thumb" alt="Camera photo" src="${esc(u)}" onerror="this.style.visibility='hidden'"></a>`:'<span class="thumb"></span>'):''}
   <div class="body"><h3>${esc(e.nothing?'Sat, saw nothing':`${e.count} ${String(e.animal||'').toLowerCase()}${e.name?' · '+e.name:''}${e.behavior?' · '+e.behavior.toLowerCase():''}${e.travel?' · heading '+e.travel:''}`)}</h3>
   <p>${esc(dt(e.t))} · ${esc(e.kind==='photo'?'Camera: '+e.camera:e.hunter+' at '+e.stand)}${e.wind_pick?esc(' · wind felt '+e.wind_pick):''}</p>
   <p>${esc(wxLine(e.weather))}${e.camera_temp_f!=null?esc(' · camera read '+e.camera_temp_f+'°F'):''}</p><p>${esc([e.sun&&e.sun.label,m.phase?`${m.phase.toLowerCase()} ${m.litPct}%, moon ${m.up?'up':'down'}`:''].filter(Boolean).join(' · '))}</p>${e.note?`<p>Note: ${esc(e.note)}</p>`:''}</div>

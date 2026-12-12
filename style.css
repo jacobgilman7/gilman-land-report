@@ -163,3 +163,4 @@ input[role=switch]:focus-visible{outline:3px solid var(--tint);outline-offset:2p
 .action::after{filter:brightness(2)}
 .sky .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .rows>li>.rowbtn{padding:0;min-height:52px}
+input[role=switch]{background:#8a7b68}input[role=switch]:checked{background:var(--green)}
