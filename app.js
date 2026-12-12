@@ -12,7 +12,7 @@ const DEFAULTS={
 const FIX={animal:['Buck','Doe','Fawn','Unknown','Turkey','Coyote'],behavior:['Feeding','Chasing','Passing through','Bedded'],
  travel:['N','NE','E','SE','S','SW','W','NW'],wind:['Calm','N','NE','E','SE','S','SW','W','NW'],plot:['Small plot','Large plot'],
  crop:['Clover','Alfalfa','Chicory','Brassicas','Turnips','Radish','Rape','Soybeans','Corn','Winter rye','Oats','Winter wheat','Peas','Other mix']};
-const VIEWS=['home','photo','sit','history','plots','planner','setup','entry'];
+const VIEWS=['home','photo','sit','history','plots','planner','trends','setup','entry'];
 const PLAN_TYPES=['Planting','Food plot work','Stand work','Trail cams','Land work','Other'];
 
 const ls={get(k,d){try{const v=localStorage.getItem('glr.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('glr.'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('glr.'+k)}catch(e){}}};
@@ -194,7 +194,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
  opts($('fWhere'),[...names('camera'),...names('stand')],'All cameras and stands');opts($('fName'),names('name'),'All names');
  opts($('tkType'),PLAN_TYPES);{const w=$('tkWhere').value;opts($('tkWhere'),places(),'Anywhere');if(w&&!hasOpt($('tkWhere'),w)){$('tkWhere').insertAdjacentHTML('beforeend',`<option>${esc(w)}</option>`);$('tkWhere').value=w}}
  for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+names('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if(hasOpt($(p+'Name'),cur))$(p+'Name').value=cur;syncNew(p)}
- renderEntry();renderPlanner()}
+ renderEntry();renderPlanner();if(view==='trends')renderTrends()}
 const pday=k=>new Date(k+'T12:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
 
 // one entry, opened from History
@@ -311,6 +311,70 @@ $('menuClose').addEventListener('click',()=>closeMenu(true));
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))closeMenu(true);else if(e.target.closest('a'))closeMenu(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen())closeMenu(true)});
 const parseView=h=>{h=String(h||'');if(h.startsWith('entry/')&&h.length>6){try{return{v:'entry',id:decodeURIComponent(h.slice(6))}}catch(e){return null}}return VIEWS.includes(h)&&h!=='entry'?{v:h}:null};
+// Trends: trail cam photos grouped into visits, counted by camera, light, moon and weather
+const TR_GAP=30*6e4,TR_MIN=10,TR_COL={Buck:'var(--accent)',Doe:'var(--green)',Fawn:'#e6d3a3',Turkey:'#c79a74',Other:'#8a7b68'};
+const trGroup=a=>['Buck','Doe','Fawn','Turkey'].includes(a)?a:'Other';
+const seasonOf=t=>{const d=new Date(t),y=d.getFullYear();return d.getMonth()>=6?y:y-1};
+const seasonName=y=>`${y}–${String((y+1)%100).padStart(2,'0')} season`;
+// sunrise and sunset for the local calendar day of t, so evening photos aren't measured against the next day
+function trLight(t){const d=new Date(t),noon=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),a=A.at(noon,land.lat,land.lng);
+ if(!a.sunrise||!a.sunset)return null;const s=(t-a.sunrise)/6e4,u=(a.sunset-t)/6e4;
+ if(Math.abs(s)<=60)return 'Around sunrise';if(Math.abs(u)<=60)return 'Around sunset';if(s<0||u<0)return 'Dark';return s<=u?'Morning':'Afternoon'}
+function trVisits(){const ph=entries.filter(e=>e.kind==='photo'&&e.animal&&e.t).slice().sort((a,b)=>new Date(a.t)-new Date(b.t)),last={},out=[];
+ for(const e of ph){const t=+new Date(e.t),k=[e.camera||'',e.animal,e.name||''].join('|'),v=last[k];
+  if(v&&t-v.lastT<=TR_GAP){v.lastT=t;v.photos++;v.count=Math.max(v.count,e.count||1);continue}
+  const nv={e,t,lastT:t,photos:1,count:e.count||1,animal:e.animal,camera:e.camera||'No camera picked',name:e.name||''};last[k]=nv;out.push(nv)}
+ return out}
+const TR_SEL=['trAnimal','trCamera','trName','trSeason'];
+function trBars(rows,stack){const max=Math.max(1,...rows.map(r=>r.n));
+ return `<ul class="bars">${rows.map(r=>{const few=r.n<TR_MIN;
+  const segs=stack&&r.by?Object.entries(r.by).filter(([,n])=>n).map(([g,n])=>`<i style="width:${(n/max*100).toFixed(1)}%;background:${TR_COL[g]}"></i>`).join(''):`<i style="width:${(r.n/max*100).toFixed(1)}%"></i>`;
+  return `<li class="${few?'few':''}"><div class="bh"><span>${esc(r.label)}</span><b>${r.n}</b>${few&&r.n?'<em>too few to tell</em>':''}</div><div class="bt" aria-hidden="true">${r.n?segs:''}</div></li>`}).join('')}</ul>`}
+function trCount(vs,keyFn,order){const m=new Map(order.map(k=>[k,{label:k,n:0,by:{}}]));let miss=0;
+ for(const v of vs){const k=keyFn(v);if(k==null){miss++;continue}if(!m.has(k))m.set(k,{label:k,n:0,by:{}});const r=m.get(k),g=trGroup(v.animal);r.n++;r.by[g]=(r.by[g]||0)+1}
+ return{rows:[...m.values()],miss}}
+function trCard(title,sub,c,stack,missText){
+ return `<section class="card trend"><h2>${esc(title)}</h2>${sub?`<p class="sub">${esc(sub)}</p>`:''}${trBars(c.rows,stack)}${c.miss?`<p class="note">${esc(missText.replace('N',c.miss))}</p>`:''}</section>`}
+function renderTrends(){const all=trVisits(),st=ls.get('trends',{});
+ const fill=(id,list,first)=>{const el=$(id);opts(el,list,first);if(st[id]!=null&&[...el.options].some(o=>o.value===st[id]))el.value=st[id]};
+ fill('trAnimal',[...new Set([...FIX.animal,...all.map(v=>v.animal)])],'All animals');
+ fill('trCamera',[...new Set(all.map(v=>v.camera))].sort(),'All cameras');
+ fill('trName',[...new Set(all.map(v=>v.name).filter(Boolean))].sort(),'Any name');
+ const seasons=[...new Set(all.map(v=>seasonOf(v.t)))].sort((a,b)=>b-a);
+ $('trSeason').innerHTML='<option value="">All seasons</option>'+seasons.map(y=>`<option value="${y}">${esc(seasonName(y))}</option>`).join('');
+ if(st.trSeason&&seasons.includes(+st.trSeason))$('trSeason').value=st.trSeason;
+ const fa=$('trAnimal').value,fc=$('trCamera').value,fn=$('trName').value,fs=$('trSeason').value;
+ const vs=all.filter(v=>(!fa||v.animal===fa)&&(!fc||v.camera===fc)&&(!fn||v.name===fn)&&(!fs||seasonOf(v.t)===+fs));
+ const photos=vs.reduce((s,v)=>s+v.photos,0),stack=!fa;
+ $('trLegend').hidden=!stack||!vs.length;
+ $('trSummary').textContent=!all.length?'':vs.length?`${vs.length} ${vs.length===1?'visit':'visits'} from ${photos} ${photos===1?'photo':'photos'}.`:'No visits match these filters.';
+ $('trOffline').hidden=!loadFailed;
+ if(!all.length){$('trCharts').innerHTML='<section class="card"><p class="sub">No trail cam photos yet. Once photos are added, the trends show up here.</p></section>';return}
+ if(!vs.length){$('trCharts').innerHTML='';return}
+ const wx=v=>v.e.weather||null,moonLit=v=>{const p=v.e.moon&&v.e.moon.litPct;return p==null?null:p<25?'Dark, under 25% lit':p<50?'25 to 50% lit':p<75?'50 to 75% lit':'Bright, 75% lit or more'};
+ const temp=v=>{const f=wx(v)&&wx(v).tempF;return f==null?null:f<10?'Under 10°F':f<25?'10 to 24°F':f<40?'25 to 39°F':f<55?'40 to 54°F':f<70?'55 to 69°F':'70°F or warmer'};
+ const NOWX='N visits have no weather yet. You can fill it in from Setup.';
+ const cams=trCount(vs,v=>v.camera,[]);cams.rows.sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label));
+ $('trCharts').innerHTML=
+  trCard('By camera','',cams,stack,'')+
+  trCard('Time of day','Measured from sunrise and sunset on the land, which shift through the season.',trCount(vs,v=>trLight(v.t),['Around sunrise','Morning','Afternoon','Around sunset','Dark']),stack,'N visits have no sunrise or sunset time.')+
+  trCard('Moon','How much of the moon was lit.',trCount(vs,moonLit,['Dark, under 25% lit','25 to 50% lit','50 to 75% lit','Bright, 75% lit or more']),stack,'N visits have no moon data.')+
+  trCard('Moon up or down','',trCount(vs,v=>v.e.moon&&v.e.moon.up!=null?(v.e.moon.up?'Moon up':'Moon down'):null,['Moon up','Moon down']),stack,'N visits have no moon data.')+
+  trCard('Temperature','At the land, for the hour of the photo.',trCount(vs,temp,['Under 10°F','10 to 24°F','25 to 39°F','40 to 54°F','55 to 69°F','70°F or warmer']),stack,NOWX)+
+  trCard('Air pressure','Rising, falling or steady over the 3 hours before.',trCount(vs,v=>wx(v)&&wx(v).pressureTrend||null,['Rising','Steady','Falling']),stack,NOWX)+
+  trCard('Wind','Where the wind was coming from.',trCount(vs,v=>{const w=wx(v);return !w||w.windMph==null?null:w.windMph<3?'Calm':w.windFrom},['Calm','N','NE','E','SE','S','SW','W','NW']),stack,NOWX)}
+document.addEventListener('change',e=>{if(!TR_SEL.includes(e.target.id))return;const st={};for(const id of TR_SEL)st[id]=$(id).value;ls.set('trends',st);renderTrends()});
+// spreadsheet of every entry, opened in Google Sheets or Excel
+function csvCell(v){if(v==null)return '';if(typeof v==='number'||typeof v==='boolean')return String(v);let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function entriesCsv(list){const head=['Type','Date','Time','Camera','Stand','Hunter','Animal','How many','Animal name','Behavior','Heading','Notes','Temp °F','Wind from','Wind mph','Gusts mph','Cloud %','Rain in','Snow in','Pressure inHg','Pressure trend','Pressure change 3 hr','Camera temp °F','Light','Sun','Moon phase','Moon % lit','Moon up','Logged at (UTC)'];
+ const rows=list.slice().sort((a,b)=>new Date(a.t)-new Date(b.t)).map(e=>{const d=new Date(e.t),w=e.weather||{},m=e.moon||{};
+  return [e.kind==='photo'?'Trail cam':'Stand sit',`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,`${pad(d.getHours())}:${pad(d.getMinutes())}`,e.camera,e.stand,e.hunter,e.animal,e.count,e.name,e.behavior,e.travel,e.note,
+   w.tempF,w.windFrom,w.windMph,w.gustMph,w.cloudPct,w.precipIn,w.snowIn,w.pressureInHg,w.pressureTrend,w.pressureChange3hInHg,e.camera_temp_f,trLight(+d),e.sun&&e.sun.label,m.phase,m.litPct,m.up==null?null:m.up?'Yes':'No',e.t].map(csvCell).join(',')});
+ return '﻿'+[head.map(csvCell).join(','),...rows].join('\r\n')}
+$('trCsv').addEventListener('click',()=>{if(!entries.length){toast('Nothing logged yet');return}
+ const d=new Date(),name=`gilman-land-report-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.csv`,url=URL.createObjectURL(new Blob([entriesCsv(entries)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ toast(loadFailed?`Downloaded the ${entries.length} entries saved on this phone`:`Downloaded ${entries.length} ${entries.length===1?'entry':'entries'}`)});
 function route(){let p=parseView(location.hash.slice(1));
  if(!p){p=parseView(ls.get('view'))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
  const v=p.v,changed=v!==view||(v==='entry'&&p.id!==entryId);if(view&&changed)scrolls[view]=scrollY;view=v;entryId=p.id||null;ls.set('view',v==='entry'?'entry/'+entryId:v);
@@ -321,6 +385,7 @@ function route(){let p=parseView(location.hash.slice(1));
  $('barBack').hidden=v!=='entry';$('barTitle').textContent=$('v-'+v).dataset.title;closeMenu(false);
  if(v==='entry'){if(changed)scrolls.entry=0;renderEntry()}
  if(v==='planner')renderPlanner();
+ if(v==='trends')renderTrends();
  if(changed)requestAnimationFrame(()=>{scrollTo(0,scrolls[v]||0);onScroll()})}
 addEventListener('hashchange',route);
 function onScroll(){$('app').querySelector('.bar').classList.toggle('scrolled',scrollY>36);if(view)scrolls[view]=scrollY}
