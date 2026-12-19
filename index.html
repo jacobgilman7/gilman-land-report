@@ -117,18 +117,19 @@
   <p class="hello-ask">What are we doing today?</p>
  </div>
  <nav class="dock" aria-label="Go to">
-  <a href="#photo"><span class="tile"><svg class="i"><use href="#i-cam"/></svg></span>Trail Cam</a>
-  <a href="#sit"><span class="tile"><svg class="i"><use href="#i-sit"/></svg></span>Stand Sit</a>
+  <a href="#photo" class="main"><span class="tile"><svg class="i"><use href="#i-cam"/></svg></span>Trail Cam</a>
+  <a href="#sit" class="main"><span class="tile"><svg class="i"><use href="#i-sit"/></svg></span>Stand Sit</a>
   <a href="#plots"><span class="tile"><svg class="i"><use href="#i-plot"/></svg></span>Food Plots</a>
   <a href="#planner"><span class="tile"><svg class="i"><use href="#i-cal"/></svg></span>Planner</a>
   <a href="#history"><span class="tile"><svg class="i"><use href="#i-hist"/></svg></span>History</a>
   <a href="#trends"><span class="tile"><svg class="i"><use href="#i-chart"/></svg></span>Trends</a>
  </nav>
+ <a class="resume" id="resume" href="#photo" hidden><span>Finish your trail cam photo</span><svg class="i"><use href="#i-right"/></svg></a>
  <p class="pending" id="sync" hidden></p>
  <div class="sky-strip" aria-label="Today's light and moon">
   <div><span><svg class="i"><use href="#i-rise"/></svg>Sunrise</span><b id="fSunr">–</b></div>
   <div><span><svg class="i"><use href="#i-set2"/></svg>Sunset</span><b id="fSuns">–</b></div>
-  <div><span><svg id="moon" class="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg><em id="fPhase">Moon</em></span><b id="moonLine">–</b></div>
+  <div><span><svg id="moon" class="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg>Moon</span><b id="moonLine">–</b><small id="fPhase"></small></div>
  </div>
  <p class="sunline" id="sunLine">&nbsp;</p>
 </section>

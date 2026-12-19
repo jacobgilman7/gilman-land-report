@@ -1,7 +1,7 @@
 // Keeps the app itself on the phone so it opens with no signal.
 // The app's own files: try the network first (so updates land), fall back to the saved copy after a few seconds.
 // Pinned library files from jsDelivr: saved copy first. Supabase and weather requests are never touched.
-const CACHE='glr-shell-v1';
+const CACHE='glr-shell-v2';
 const SHELL=['./','index.html','style.css','app.js','astro.js','config.js',
  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
  'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js'];
