@@ -101,21 +101,36 @@
 
 <main>
 <section class="view" id="v-home" data-title="Land Report">
- <h1 class="large">Gilman Land Report</h1>
- <p class="pending" id="sync" hidden></p>
- <article class="card sky">
-  <header class="card-head"><h2>Today's light &amp; moon</h2><span id="today"></span></header>
-  <div class="rows">
-   <div class="row"><span class="lbl"><svg class="i accent"><use href="#i-rise"/></svg>Sunrise</span><b id="fSunr">–</b></div>
-   <div class="row"><span class="lbl"><svg class="i accent"><use href="#i-set2"/></svg>Sunset</span><b id="fSuns">–</b></div>
-   <div class="row"><span class="lbl"><svg id="moon" class="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg>Moon phase</span><span class="val"><b id="fPhase">–</b><small id="moonLine"></small></span></div>
-  </div>
-  <p class="sunline" id="sunLine">&nbsp;</p>
- </article>
- <div class="actions">
-  <a class="btn primary big" href="#photo"><svg class="i"><use href="#i-cam"/></svg>Add a trail cam photo</a>
-  <a class="btn secondary big" href="#sit"><svg class="i accent"><use href="#i-sit"/></svg>Log a stand sit</a>
+ <!-- faint contour lines, like a topo map of the land, drawn inline so nothing downloads -->
+ <svg class="topo" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path d="M-20 90c60-30 120 10 180-10s110-60 170-30 60 20 90 10"/>
+  <path d="M-20 130c70-28 130 14 190-6s100-52 160-26 70 24 90 14"/>
+  <path d="M-20 172c80-24 140 18 196-2s92-42 150-20 74 28 94 18"/>
+  <path d="M60 260c20-40 90-52 140-30s70 66 24 84-136 20-160-10-16-28-4-44z"/>
+  <path d="M96 262c14-24 64-32 98-18s44 44 14 54-92 12-108-8-12-18-4-28z"/>
+  <path d="M130 266c8-12 34-16 52-8s22 22 6 28-48 6-56-4-6-10-2-16z"/>
+  <path d="M-20 360c80-20 150 6 220-6s120-30 220-16"/>
+ </svg>
+ <div class="hello">
+  <p class="hello-date" id="today"></p>
+  <h1 class="hello-hi" id="hello">Hello.</h1>
+  <p class="hello-ask">What are we doing today?</p>
  </div>
+ <nav class="dock" aria-label="Go to">
+  <a href="#photo"><span class="tile"><svg class="i"><use href="#i-cam"/></svg></span>Trail Cam</a>
+  <a href="#sit"><span class="tile"><svg class="i"><use href="#i-sit"/></svg></span>Stand Sit</a>
+  <a href="#plots"><span class="tile"><svg class="i"><use href="#i-plot"/></svg></span>Food Plots</a>
+  <a href="#planner"><span class="tile"><svg class="i"><use href="#i-cal"/></svg></span>Planner</a>
+  <a href="#history"><span class="tile"><svg class="i"><use href="#i-hist"/></svg></span>History</a>
+  <a href="#trends"><span class="tile"><svg class="i"><use href="#i-chart"/></svg></span>Trends</a>
+ </nav>
+ <p class="pending" id="sync" hidden></p>
+ <div class="sky-strip" aria-label="Today's light and moon">
+  <div><span><svg class="i"><use href="#i-rise"/></svg>Sunrise</span><b id="fSunr">–</b></div>
+  <div><span><svg class="i"><use href="#i-set2"/></svg>Sunset</span><b id="fSuns">–</b></div>
+  <div><span><svg id="moon" class="moon" viewBox="0 0 120 120" role="img" aria-label="Moon phase"></svg><em id="fPhase">Moon</em></span><b id="moonLine">–</b></div>
+ </div>
+ <p class="sunline" id="sunLine">&nbsp;</p>
 </section>
 
 <section class="view" id="v-photo" data-title="Trail Cam Photo">
@@ -267,6 +282,9 @@
  </div>
  <p class="note" id="landNow"></p>
  <button type="submit" class="btn secondary">Save location</button></form>
+ <h2 class="ghead">Home screen</h2>
+ <div class="group"><label class="field">Say hello to<select id="meName"></select></label></div>
+ <p class="note">Only changes this phone.</p>
  <h2 class="ghead">Account</h2>
  <div class="group list-rows">
   <button type="button" class="rowbtn" id="pwOpen">Set or change your password</button>

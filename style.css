@@ -107,18 +107,47 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 .link.center{display:block;margin:8px auto 0}
 .rm{flex:none;border:0;background:none;color:var(--red);font-size:15px;min-height:44px;cursor:pointer;padding:0 0 0 8px;white-space:nowrap}
 
-/* home */
+/* rows (entry detail) */
 .rows{display:grid}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:8px 0}
 .rows .row+.row{border-top:1px solid var(--line2)}
-.lbl{display:flex;align-items:center;gap:12px;font-size:17px}
 .row b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.val{display:grid;justify-items:end}
-.val small{font-size:13px;color:var(--on2)}
-.moon{width:24px;height:24px;flex:none}
-.sky .card-head{padding:4px 0 4px}
-.sunline{font-size:15px;color:var(--on2);padding:10px 0 4px;border-top:1px solid var(--line2)}
-.sunline b{color:var(--accent)}
+.moon{width:18px;height:18px;flex:none}
+
+/* home: a quiet welcome, like a phone's own home screen */
+#v-home.show{display:flex;flex-direction:column;min-height:calc(100svh - 64px - var(--safe-t) - 40px - var(--safe-b))}
+#v-home::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(120% 70% at 50% -10%,#f5ba921c,transparent 60%),radial-gradient(90% 60% at 50% 110%,#a9d3a00f,transparent 65%)}
+.topo{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;fill:none;stroke:var(--accent);stroke-width:1;opacity:.07}
+.hello{margin-top:clamp(28px,11vh,128px);text-align:center;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.hello-date{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--on2);opacity:.8}
+.hello-hi{margin-top:14px;font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-size:clamp(38px,11vw,54px);line-height:1.08;font-weight:500;letter-spacing:-.5px;color:#efe6d6;text-wrap:balance}
+.hello-ask{margin-top:12px;font-size:19px;color:var(--on2)}
+.dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 12px;margin:clamp(36px,7vh,64px) auto 0;width:100%;max-width:360px}
+.dock a{display:flex;flex-direction:column;align-items:center;gap:9px;min-height:44px;color:var(--on);text-decoration:none;font-size:13px;font-weight:500;letter-spacing:.01em;
+ animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.dock a:nth-child(1){animation-delay:.08s}.dock a:nth-child(2){animation-delay:.12s}.dock a:nth-child(3){animation-delay:.16s}
+.dock a:nth-child(4){animation-delay:.2s}.dock a:nth-child(5){animation-delay:.24s}.dock a:nth-child(6){animation-delay:.28s}
+.tile{width:64px;height:64px;display:grid;place-items:center;border-radius:20px;color:var(--accent);
+ background:linear-gradient(180deg,#25332699,#172218e6);border:1px solid #f5ba9224;
+ box-shadow:0 14px 28px -14px #000c,0 2px 6px -2px #0008,inset 0 1px 0 #ffffff12;transition:transform .15s,background .15s}
+.tile .i{width:27px;height:27px;stroke-width:1.7}
+.dock a:active .tile{transform:scale(.93);background:linear-gradient(180deg,#2c382d,#1d281e)}
+.dock a:focus-visible{outline:none}.dock a:focus-visible .tile{outline:2px solid var(--accent);outline-offset:3px}
+#v-home .pending{margin:28px 0 0;text-align:center}
+.sky-strip{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 4px;border-radius:var(--r-lg);
+ background:#17221899;border:1px solid var(--line2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);animation:rise .6s .34s cubic-bezier(.2,.8,.2,1) both}
+.sky-strip>div{display:grid;justify-items:center;align-content:start;gap:4px;padding:0 6px;text-align:center}
+.sky-strip>div+div{border-left:1px solid var(--line2)}
+.sky-strip span{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--on2);line-height:1.25}
+.sky-strip span .i{width:17px;height:17px;color:var(--accent)}
+.sky-strip em{font-style:normal}
+.sky-strip b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+#v-home .sunline{text-align:center;font-size:13px;color:var(--on2);padding:10px 0 0}
+#v-home .sunline b{color:var(--accent);font-weight:600}
+#v-home{position:relative}
+.dock{padding-bottom:28px}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
 
 /* photo */
 .photo-pick{display:grid;justify-items:center;gap:6px;padding:28px 16px;border:1.5px dashed var(--line);border-radius:var(--r-lg);background:var(--card);cursor:pointer;position:relative;text-align:center}

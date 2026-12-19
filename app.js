@@ -43,8 +43,15 @@ function sunText(a){const p=sunParts(a);return p?p.join(' '):''}
 function moonSvg(p,k){const waning=p>.5,rx=Math.abs(50*(2*k-1)),sw=k>.5?1:0;
  const d=k<.01?'':k>.99?'M60,10 A50,50 0 1 1 59.99,10Z':`M60,10 A50,50 0 0 1 60,110 A${rx.toFixed(2)},50 0 0 ${sw} 60,10Z`;
  $('moon').innerHTML=`<circle cx="60" cy="60" r="50" fill="#0b160d" stroke="#f5ba92" stroke-width="8"/>${d?`<path d="${d}" fill="#f5ba92" ${waning?'transform="translate(120,0) scale(-1,1)"':''}/>`:''}`}
+// home greeting: time of day, plus the hunter's name when we know who is signed in
+let myEmail=ls.get('meEmail','');
+function myName(){const pick=ls.get('me','');const hs=names('hunter');if(pick&&hs.includes(pick))return pick;
+ const local=String(myEmail||'').split('@')[0].toLowerCase().replace(/[^a-z]/g,'');if(!local)return '';
+ let best='';for(const n of hs){const k=n.toLowerCase().replace(/[^a-z]/g,'');if(k.length>1&&local.startsWith(k)&&k.length>best.replace(/[^a-z]/gi,'').length)best=n}return best}
+function greet(){const h=new Date().getHours(),n=myName(),hi=h<5?'Hello':h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ $('hello').textContent=n?`${hi}, ${n}.`:`${hi}.`}
 function sky(){const t=Date.now(),a=A.at(t,land.lat,land.lng);moonSvg(a.phaseVal,a.lit/100);
- $('today').textContent=new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+ $('today').textContent=new Date(t).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});greet();
  const s=sunParts(a);$('sunLine').innerHTML=s?`Right now: <b>${esc(s[0])}</b> ${esc(s[1])}`:'&nbsp;';
  $('moonLine').textContent=`${a.lit}% lit`;$('moon').setAttribute('aria-label',`Moon: ${a.phase}, ${a.lit}% lit`);
  $('fPhase').textContent=a.phase;$('fSunr').textContent=tm(a.sunrise);$('fSuns').textContent=tm(a.sunset);
@@ -190,7 +197,7 @@ function render(){const fw=$('fWhere').value,fa=$('fAnimal').value,fn=$('fName')
   ${r.length?`<ul>${r.map(x=>`<li><span class="pl"><span>${esc(x.crop)}, planted ${esc(pday(x.planted))}</span>${x.notes?`<span class="pnote">${esc(x.notes)}</span>`:''}</span><button type="button" class="rm" data-pdel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join('')}</ul><div class="foot"><span>Last planted ${esc(pday(r[0].planted))}</span></div>`:''}</div>`}).join('');
  for(const k of ['hunter','stand','camera'])$('l-'+k).innerHTML=setupRows(k);
  $('l-name').innerHTML=lists.name.length?lists.name.map(x=>`<li><span>${esc(x.name)}</span><button type="button" class="rm" data-ldel="${esc(x.id)}">${armed===x.id?'Tap again to remove':'Remove'}</button></li>`).join(''):'<li><span class="muted">None yet</span></li>';
- opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
+ {const el=$('meName');opts(el,names('hunter'),'Match my sign-in email');const pick=ls.get('me','');el.value=hasOpt(el,pick)?pick:'';greet()}opts($('pCamera'),names('camera'),'Pick a camera');opts($('sHunter'),names('hunter'),'Pick a hunter');opts($('sStand'),names('stand'),'Pick a stand');
  opts($('fWhere'),[...names('camera'),...names('stand')],'All cameras and stands');opts($('fName'),names('name'),'All names');
  opts($('tkType'),PLAN_TYPES);{const w=$('tkWhere').value;opts($('tkWhere'),places(),'Anywhere');if(w&&!hasOpt($('tkWhere'),w)){$('tkWhere').insertAdjacentHTML('beforeend',`<option>${esc(w)}</option>`);$('tkWhere').value=w}}
  for(const p of ['p','s']){const cur=$(p+'Name').value;$(p+'Name').innerHTML='<option value="">No name</option>'+names('name').map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">Add a new name…</option>';if(hasOpt($(p+'Name'),cur))$(p+'Name').value=cur;syncNew(p)}
@@ -303,6 +310,8 @@ const signOut=async()=>{await sb.auth.signOut();location.reload()};$('signout').
 
 // pages, menu and coming back to where you were
 let view=null,scrolls=ls.get('scroll',{});
+// Coming back within this long picks up where you were; after that the app opens on Home.
+const RESUME_MS=30*60e3;
 const menuOpen=()=>!$('menu').hidden;
 function openMenu(){$('menu').hidden=false;$('menuBtn').setAttribute('aria-expanded','true');const a=$('menu').querySelector('[aria-current=page]')||$('menu').querySelector('a');a&&a.focus()}
 function closeMenu(focusBtn){if(!menuOpen())return;$('menu').hidden=true;$('menuBtn').setAttribute('aria-expanded','false');if(focusBtn)$('menuBtn').focus()}
@@ -381,7 +390,7 @@ $('trCsv').addEventListener('click',async()=>{if(!entries.length){toast('Nothing
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);done()});
 function route(){let p=parseView(location.hash.slice(1));
- if(!p){p=parseView(ls.get('view'))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
+ if(!p){const recent=Date.now()-ls.get('leftAt',0)<RESUME_MS;p=(recent&&parseView(ls.get('view')))||{v:'home'};if(!/type=|access_token|error/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#'+(p.v==='entry'?'entry/'+encodeURIComponent(p.id):p.v))}
  const v=p.v,changed=v!==view||(v==='entry'&&p.id!==entryId);if(view&&changed)scrolls[view]=scrollY;view=v;entryId=p.id||null;ls.set('view',v==='entry'?'entry/'+entryId:v);
  if(changed&&armed){armed=null}
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('show',s.id==='v-'+v));
@@ -395,7 +404,7 @@ function route(){let p=parseView(location.hash.slice(1));
 addEventListener('hashchange',route);
 function onScroll(){$('app').querySelector('.bar').classList.toggle('scrolled',scrollY>36);if(view)scrolls[view]=scrollY}
 let st=null;addEventListener('scroll',()=>{onScroll();clearTimeout(st);st=setTimeout(()=>ls.set('scroll',scrolls),400)},{passive:true});
-const persist=()=>{if(view){scrolls[view]=scrollY;ls.set('scroll',scrolls)}};
+const persist=()=>{if(view){scrolls[view]=scrollY;ls.set('scroll',scrolls)}ls.set('leftAt',Date.now())};
 addEventListener('pagehide',persist);
 
 // sign-in
@@ -406,7 +415,7 @@ function start(){if(started)return;started=true;$('v-boot').hidden=true;$('v-log
  if(!$('sHunter').value&&last.hunter&&hasOpt($('sHunter'),last.hunter))$('sHunter').value=last.hunter;
  if(!$('sStand').value&&last.stand&&hasOpt($('sStand'),last.stand))$('sStand').value=last.stand;
  if(!sEdited)resetSit();route();restorePhoto();loadAll().then(flush);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();return}sky();if(!sEdited&&!$('sNote').value)resetSit();loadAll()})}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();return}if(view!=='home'&&Date.now()-ls.get('leftAt',Date.now())>=RESUME_MS)location.hash='#home';sky();if(!sEdited&&!$('sNote').value)resetSit();loadAll()})}
 function loginErr(er){const m=((er&&(er.code||''))+' '+(er&&er.message||'')).toLowerCase();
  if(er&&er.status===429||/rate|security purposes|seconds/.test(m))return "Supabase only sends a few sign-in emails an hour, so that one didn't go out. Try again a little later.";
  if(/invalid_credentials|invalid login/.test(m))return "That email and password don't match. If you haven't set a password yet, tap \"First time, or forgot your password?\" below.";
@@ -429,6 +438,7 @@ $('pwf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('pw1'
  hideSetPw();toast('Password saved. Use it with your email to sign in from the home screen icon.')});
 $('pwSkip').addEventListener('click',hideSetPw);
 $('pwOpen').addEventListener('click',showSetPw);
+$('meName').addEventListener('change',e=>{ls.set('me',e.target.value);greet();toast(myName()?`Home will say hello to ${myName()}.`:'Home will use your sign-in email.')});
 
 // keep the app on the phone so it opens with no signal
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -436,9 +446,9 @@ sky();setInterval(sky,60000);syncLine();
 if(!C.supabaseUrl||!C.supabaseAnonKey||!window.supabase){showLogin("Setup isn't finished yet: the app's Supabase address and key still need to be added.")}
 else{const fromLink=/type=(invite|magiclink|recovery|signup)/.test(location.hash);
  sb=window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'glr.auth'}});
- sb.auth.onAuthStateChange((ev,s)=>{if(s){start();if(fromLink&&!window.__pwAsked){window.__pwAsked=1;setTimeout(showSetPw,0)}}});
+ sb.auth.onAuthStateChange((ev,s)=>{if(s){const em=s.user&&s.user.email;if(em&&em!==myEmail){myEmail=em;ls.set('meEmail',em);greet()}start();if(fromLink&&!window.__pwAsked){window.__pwAsked=1;setTimeout(showSetPw,0)}}});
  // A saved sign-in is kept even with no signal, so the app opens straight to where you were.
  const hadSaved=(()=>{try{return !!localStorage.getItem('glr.auth')}catch(e){return false}})();
- sb.auth.getSession().then(({data,error})=>{if(data&&data.session)start();else if(hadSaved&&(error||navigator.onLine===false)){start();toast('No signal. Sits save on this phone and send later.')}else showLogin()})
+ sb.auth.getSession().then(({data,error})=>{if(data&&data.session){const em=data.session.user&&data.session.user.email;if(em&&em!==myEmail){myEmail=em;ls.set('meEmail',em);greet()}start()}else if(hadSaved&&(error||navigator.onLine===false)){start();toast('No signal. Sits save on this phone and send later.')}else showLogin()})
   .catch(()=>{hadSaved?start():showLogin()})}
 }
