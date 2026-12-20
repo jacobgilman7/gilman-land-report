@@ -415,7 +415,7 @@ const persist=()=>{if(view){scrolls[view]=scrollY;ls.set('scroll',scrolls)}ls.se
 addEventListener('pagehide',persist);
 
 // sign-in
-function hideSplash(){const s=$('splash');if(!s||s.classList.contains('out'))return;setTimeout(()=>{const cs=getComputedStyle(s);if(cs.visibility==='hidden'||+cs.opacity<1){s.remove();return}s.classList.add('out');setTimeout(()=>s.remove(),450)},Math.max(0,700-performance.now()))}
+function hideSplash(){const s=$('splash');if(!s||s.classList.contains('out'))return;setTimeout(()=>{const cs=getComputedStyle(s);const op=parseFloat(cs.opacity);if(cs.visibility==='hidden'||op<1){s.remove();return}s.classList.add('out');setTimeout(()=>s.remove(),450)},Math.max(0,700-performance.now()))}
 function showLogin(msg){hideSplash();$('v-boot').hidden=true;$('app').hidden=true;$('v-login').hidden=false;$('email').value=ls.get('email','');
  if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true;$('lnkRow').hidden=true}}
 function start(){if(started)return;started=true;hideSplash();$('v-boot').hidden=true;$('v-login').hidden=true;$('app').hidden=false;
