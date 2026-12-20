@@ -415,9 +415,10 @@ const persist=()=>{if(view){scrolls[view]=scrollY;ls.set('scroll',scrolls)}ls.se
 addEventListener('pagehide',persist);
 
 // sign-in
-function showLogin(msg){$('v-boot').hidden=true;$('app').hidden=true;$('v-login').hidden=false;$('email').value=ls.get('email','');
+function hideSplash(){const s=$('splash');if(!s||s.classList.contains('out'))return;setTimeout(()=>{s.classList.add('out');setTimeout(()=>s.remove(),450)},Math.max(0,700-performance.now()))}
+function showLogin(msg){hideSplash();$('v-boot').hidden=true;$('app').hidden=true;$('v-login').hidden=false;$('email').value=ls.get('email','');
  if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true;$('lnkRow').hidden=true}}
-function start(){if(started)return;started=true;$('v-boot').hidden=true;$('v-login').hidden=true;$('app').hidden=false;
+function start(){if(started)return;started=true;hideSplash();$('v-boot').hidden=true;$('v-login').hidden=true;$('app').hidden=false;
  render();for(const k of DRAFT_KEYS)applyDraft(k);
  if(!$('sHunter').value&&last.hunter&&hasOpt($('sHunter'),last.hunter))$('sHunter').value=last.hunter;
  if(!$('sStand').value&&last.stand&&hasOpt($('sStand'),last.stand))$('sStand').value=last.stand;
