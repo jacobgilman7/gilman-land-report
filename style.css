@@ -295,7 +295,7 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 /* launch screen: the buck eases in, the name settles under it, a short hold, then the app fades up */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
  background:#0b160d radial-gradient(circle at 50% 34%,#22432b,#0b160d 80%);animation:splashOut .6s ease 5s forwards}
-#splash::before{content:"";position:absolute;left:50%;top:50%;width:340px;height:340px;margin:-230px 0 0 -170px;border-radius:50%;
+#splash::before{content:"";position:absolute;left:50%;top:50%;width:340px;height:340px;margin:-203px 0 0 -170px;border-radius:50%;
  background:radial-gradient(circle,#f5ba9226,#f5ba9200 70%);animation:splashGlow 1.4s .1s ease-out both;pointer-events:none}
 #splash img{position:relative;width:120px;height:120px;border-radius:27px;box-shadow:0 14px 44px #000a;
  animation:splashIn 1s cubic-bezier(.16,1,.3,1) both}
