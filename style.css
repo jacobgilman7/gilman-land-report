@@ -292,14 +292,24 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 .bars li.few .bh span,.bars li.few .bh b{color:var(--on2)}
 #trCsv{margin-top:24px}
 
-/* launch screen */
-#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
- background:#0b160d radial-gradient(circle at 50% 34%,#22432b,#0b160d 80%);animation:splashOut .45s ease 4s forwards}
-#splash img{width:120px;height:120px;border-radius:27px;box-shadow:0 12px 40px #0009;animation:splashIn .6s cubic-bezier(.2,.8,.2,1) both}
-#splash p{margin:0;font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-size:22px;font-weight:500;letter-spacing:.2px;color:#efe6d6;
- animation:splashIn .6s .12s cubic-bezier(.2,.8,.2,1) both}
-#splash.out{animation:splashGone .4s ease forwards;pointer-events:none}
-@keyframes splashIn{from{opacity:0;transform:scale(.92)}}
+/* launch screen: the buck eases in, the name settles under it, a short hold, then the app fades up */
+#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+ background:#0b160d radial-gradient(circle at 50% 34%,#22432b,#0b160d 80%);animation:splashOut .6s ease 5s forwards}
+#splash::before{content:"";position:absolute;left:50%;top:50%;width:340px;height:340px;margin:-230px 0 0 -170px;border-radius:50%;
+ background:radial-gradient(circle,#f5ba9226,#f5ba9200 70%);animation:splashGlow 1.4s .1s ease-out both;pointer-events:none}
+#splash img{position:relative;width:120px;height:120px;border-radius:27px;box-shadow:0 14px 44px #000a;
+ animation:splashIn 1s cubic-bezier(.16,1,.3,1) both}
+#splash p{position:relative;margin:0;font-family:ui-serif,"New York","Iowan Old Style",Georgia,serif;font-size:22px;font-weight:500;color:#efe6d6;
+ letter-spacing:.3px;animation:splashName .9s .45s cubic-bezier(.16,1,.3,1) both}
+#splash p::after{content:"";display:block;width:36px;height:1.5px;margin:12px auto 0;border-radius:1px;background:#f5ba92;
+ transform-origin:center;animation:splashRule .7s .85s cubic-bezier(.16,1,.3,1) both}
+#splash.out{animation:splashGone .7s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none}
+#splash.out img{animation:splashLift .7s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes splashIn{from{opacity:0;transform:scale(.86) translateY(6px)}}
+@keyframes splashName{from{opacity:0;transform:translateY(8px);letter-spacing:1.6px}}
+@keyframes splashRule{from{opacity:0;transform:scaleX(0)}}
+@keyframes splashGlow{from{opacity:0;transform:scale(.7)}}
+@keyframes splashLift{to{transform:scale(1.06)}}
 @keyframes splashOut{to{opacity:0;visibility:hidden}}
 @keyframes splashGone{to{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){#splash{animation:splashOut 0s 4s forwards!important}#splash img,#splash p{animation:none}#splash.out{display:none}}
+@media (prefers-reduced-motion:reduce){#splash{animation:splashOut 0s 5s forwards!important}#splash::before,#splash img,#splash p,#splash p::after{animation:none}#splash.out{display:none}}

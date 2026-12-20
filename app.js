@@ -415,7 +415,8 @@ const persist=()=>{if(view){scrolls[view]=scrollY;ls.set('scroll',scrolls)}ls.se
 addEventListener('pagehide',persist);
 
 // sign-in
-function hideSplash(){const s=$('splash');if(!s||s.classList.contains('out'))return;setTimeout(()=>{if(s.classList.contains('out'))return;const cs=getComputedStyle(s);const op=parseFloat(cs.opacity);if(cs.visibility==='hidden'||op<1){s.remove();return}s.classList.add('out');setTimeout(()=>s.remove(),450)},Math.max(0,700-performance.now()))}
+// the launch screen stays at least 1.9 s from when it first showed, so the buck and name finish easing in, then fades over 0.7 s while Home rises
+function hideSplash(){const s=$('splash');if(!s||s.classList.contains('out'))return;const t0=window.__splashAt||0;setTimeout(()=>{if(s.classList.contains('out'))return;const cs=getComputedStyle(s);const op=parseFloat(cs.opacity);if(cs.visibility==='hidden'||op<1){s.remove();return}s.classList.add('out');const h=$('v-home');if(h&&h.classList.contains('intro')){h.classList.remove('intro');void h.offsetWidth;h.classList.add('intro')}setTimeout(()=>s.remove(),750)},Math.max(0,t0+1900-performance.now()))}
 function showLogin(msg){hideSplash();$('v-boot').hidden=true;$('app').hidden=true;$('v-login').hidden=false;$('email').value=ls.get('email','');
  if(msg){$('loginMsg').textContent=msg;$('lgf').hidden=true;$('lnkRow').hidden=true}}
 function start(){if(started)return;started=true;hideSplash();$('v-boot').hidden=true;$('v-login').hidden=true;$('app').hidden=false;
