@@ -170,8 +170,9 @@ $('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pUp){toast('P
  const S=seen('p');if(S.isNew&&!S.name){toast('Type the new name first');return}
  const go=$('pGo');go.disabled=true;go.textContent='Saving…';
  try{const t=+new Date($('pWhen').value),id=uuid(),path=`${new Date(t).getFullYear()}/${id}.jpg`;
+  let w=pWx&&pWx.t===t?pWx.w:null;if(!w)try{w=await weather(t);pWx={t,w};runCheck()}catch(err){}
+  if(doubts().length){toast('Check the marked details first');$('pCheck').scrollIntoView({behavior:'smooth',block:'center'});return}
   const up=await sb.storage.from('photos').upload(path,pUp,{contentType:pType});if(up.error)throw up.error;
-  let w=pWx&&pWx.t===t?pWx.w:null;if(!w)try{w=await weather(t)}catch(err){}
   const row={id,kind:'photo',t:new Date(t).toISOString(),camera:$('pCamera').value,animal:S.animal,count:S.count,name:S.name,behavior:S.behavior,travel:S.travel,note:$('pNote').value.trim().slice(0,140)||null,photo_path:path,camera_temp_f:pTempVal(),weather:w,...skyFor(t)};
   const ins=await sb.from('entries').insert(row);if(ins.error)throw ins.error;if(S.isNew)await addName(S.name);
   $('pSaved').innerHTML=`<span class="ok">Saved.</span> ${esc(wxLine(w))}.`;toast('Photo saved');

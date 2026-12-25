@@ -108,7 +108,7 @@ function readShapes(g,W,H,bar){const h0=bar.b-bar.a+1,st=Math.max(1,h0/24),x1=Ma
  let edge=0;for(let x=0;x<Math.max(2,h0*.2);x++)for(let y=bar.a+Math.round(h0*.3);y<=bar.b;y++)edge=Math.max(edge,v[y*W+x]);
  const r=decode(sample(v,W,H,x0,Math.min(W,xe+Math.round(h*.4)),best.y,best.h),best.F);r.edge=edge>70;r.fitDate=best.fit;r.xe=xe;return r}
 function shapeParse(r){const p=parseText(r.text);const lead=(a,b)=>Math.min(9,...r.letters.filter(o=>o.i>=a&&o.i<b&&o.lead!=null).map(o=>o.lead));
- p.fit=r.fitDate;p.edge=r.edge;const cut=p.cut;p.dateLead=p.date?lead(0,cut[0]):0;p.timeLead=p.time?lead(cut[0],cut[1]):0;p.tempLead=lead(cut[1],cut[2]);
+ p.fit=r.fitDate;p.edge=r.edge;p.twice=(r.text.match(/\d\d\/\d\d\/\d\d/g)||[]).length>1;const cut=p.cut;p.dateLead=p.date?lead(0,cut[0]):0;p.timeLead=p.time?lead(cut[0],cut[1]):0;p.tempLead=lead(cut[1],cut[2]);
  // letters that make no sense where AM or PM belongs mean this isn't one of the known typefaces
  const tail=r.text.slice(cut[1]).split('°')[0];p.junk=!!p.time&&p.h24&&/[A-Z:\/]/.test(tail);return p}
 
@@ -138,7 +138,7 @@ async function read(blob,{timeout=25000}={}){const b=await open(blob),[W,H]=size
  let best=null;const full=[];
  for(const bar of bars){const r=readShapes(g,w,h,bar),p=shapeParse(r);res.log.push(['shapes',bar.a,+r.fitDate.toFixed(3),p.text,+p.dateLead.toFixed(2),+p.timeLead.toFixed(2)]);
   if(p.junk)p.time=null;if((p.date||p.time)&&r.fitDate<.3){const q=(p.date?2:0)+(p.time?2:0)+(p.f!=null||p.c!=null?1:0)-r.fitDate;if(p.date&&p.time&&r.fitDate<.2)full.push(key(p.date)+key(p.time));if(!best||q>best.q)best={bar,p,q,xe:r.xe}}}
- res.two=new Set(full).size>1;
+ res.two=new Set(full).size>1||!!(best&&best.p.twice);
  const sure=(p,l)=>!p.junk&&(p.fit<.08&&l>.04||p.fit<.17&&l>.12),clear=p=>p&&p.date&&p.time&&sure(p,p.dateLead)&&sure(p,p.timeLead);
  let reads=[],bar=best&&best.bar,p1=best&&best.p;
  // the text reader is a few MB, so it's only fetched when it's needed
@@ -190,7 +190,7 @@ function check({read:r,when,tempF,exifWhen,exifMake,sun,wx,now=Date.now()}){r=r|
  else add('Date','mine','You set this one.');
  // time
  const up=t!=null&&sun&&sun.rise&&sun.set?Math.min(t-sun.rise,sun.set-t)/6e4:null,lit=r.tone==='gray'||r.tone==='color';
- if(t==null)add('Time','none',r.time?'The bar shows a time, but the date is unclear.':r.found?"Couldn't read it. Set it from the bar above.":'Set it from the photo.');
+ if(t==null)add('Time','none',r.time?`The bar says ${r.time[0]%12||12}:${String(r.time[1]).padStart(2,'0')} ${r.time[0]<12?'AM':'PM'}.`:r.found?"Couldn't read it. Set it from the bar above.":'Set it from the photo.');
  else if(r.tone==='gray'&&up!=null&&up>75)add('Time','look','This is a gray night photo, but that time is full daylight. AM or PM?');
  else if(r.tone==='color'&&up!=null&&up<-75)add('Time','look','This is a daylight photo, but that time is dark. AM or PM?');
  else if(sameTime)add('Time',r.timeOk||file?'ok':'look',file?BOTH:r.timeOk?(lit&&up!=null?'Clear on the bar, and fits the light in the photo.':'Clear on the bar.'):tHard);
