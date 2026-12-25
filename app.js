@@ -122,25 +122,28 @@ function clearPhoto(){pCur=pUp=null;pType='image/jpeg';pBusy=false;pChk=null;pWx
 const keepPhoto=()=>pUp&&idb.set('photoDraft',{blob:pUp,type:pType,chk:pChk});
 const pTempVal=()=>{const v=$('pTempF').value.trim();return v===''||!isFinite(+v)?null:Math.round(+v)};
 // what the checker has to go on, for the details as they stand now
-function runCheck(){if(!pChk||!PR){pItems=[];return drawCheck()}
+function runCheck(){if(!pChk){pItems=[];return drawCheck()}
+ if(!PR){const no="The checker didn't load. Compare this with the photo.",has=!!$('pWhen').value;pItems=[{k:'Date',state:has?'look':'none',note:no},{k:'Time',state:has?'look':'none',note:has?no:''},{k:'Temperature',state:pTempVal()==null?'none':'look',note:''}];return drawCheck()}
  const v=$('pWhen').value,when=v?new Date(v):null,t=when?+when:null;let sun=null;
  if(t){const d=new Date(t),x=A.at(new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),land.lat,land.lng);sun={rise:x.sunrise,set:x.sunset}}
  pItems=PR.check({read:pChk.read,when,tempF:pTempVal(),exifWhen:pChk.exifWhen,exifMake:pChk.exifMake,sun,wx:pWx&&pWx.t===t?pWx.w:null});drawCheck()}
 const sig=()=>[$('pWhen').value,$('pTempF').value.trim()].join('|');
-const doubts=()=>pChk&&pChk.okd===sig()?[]:pItems.filter(x=>x.state==='look');
+// a tap on "These are right" covers the doubts showing at that moment, and only for those values
+const okd=x=>!!(pChk&&pChk.okd&&pChk.okd.sig===sig()&&pChk.okd.seen.includes(x.k+x.note));
+const doubts=()=>pItems.filter(x=>x.state==='look'&&!okd(x));
 function drawCheck(){const el=$('pCheck');if(!el)return;el.hidden=!pUp||(!pBusy&&!pChk);if(el.hidden){el.innerHTML='';return}
  if(pBusy){el.className='card check';el.innerHTML='<header><h2>Photo check</h2><span class="pill">Checking…</span></header><p class="sub">Reading the info bar along the bottom.</p>';return}
- const r=pChk.read||{},n=doubts().length,miss=!$('pWhen').value,done=pChk.okd===sig()&&pItems.some(x=>x.state==='look');
+ const r=pChk.read||{},n=doubts().length,miss=!$('pWhen').value,done=pItems.some(okd);
  const val={Date:$('pWhen').value?new Date($('pWhen').value).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'Not set',Time:$('pWhen').value?tm($('pWhen').value):'Not set',Temperature:pTempVal()==null?'Not set':pTempVal()+'°F'};
- const mine=pItems.slice(0,2).some(x=>x.state==='mine'),pill=miss?['Needs the date and time','warn']:n?[n===1?'1 to check':n+' to check','warn']:done?['You confirmed it','good']:mine?['Set by you','']:['Confirmed','good'];
+ const mine=pItems.slice(0,2).some(x=>x.state==='mine'),pill=miss?['Set the time','warn']:n?[n===1?'1 to check':n+' to check','warn']:done?['You confirmed it','good']:mine?['Set by you','']:['Confirmed','good'];
  el.className='card check'+(miss||n?' look':'');
  el.innerHTML=`<header><h2>Photo check</h2><span class="pill ${pill[1]}">${pill[0]}</span></header>
-  ${r.strip?`<img class="strip" alt="Close-up of the info bar" src="${r.strip}">`:''}
-  <ul>${pItems.map(x=>{const st=x.state==='look'&&done?'ok':x.state;return `<li class="s-${st}"><span class="mk" aria-hidden="true">${st==='ok'?'✓':st==='look'?'!':st==='mine'?'•':'–'}</span><div><b>${esc(x.k)}: ${esc(val[x.k])}</b>${x.note?`<small>${esc(done&&x.state==='look'?'You confirmed this one.':x.note)}</small>`:''}</div><i class="sr">${st==='ok'?'Confirmed':st==='look'?'Needs a look':''}</i></li>`}).join('')}</ul>
+  ${r.strip?`<img class="strip" style="max-width:100%" alt="Close-up of the info bar" src="${r.strip}">`:''}
+  <ul>${pItems.map(x=>{const yes=x.state==='look'&&okd(x),st=yes?'ok':x.state;return `<li class="s-${st}"><span class="mk" aria-hidden="true">${st==='ok'?'✓':st==='look'?'!':st==='mine'?'•':'–'}</span><div><b>${esc(x.k)}: ${esc(val[x.k])}</b>${x.note?`<small>${esc(yes?'You confirmed this one.':x.note)}</small>`:''}</div><i class="sr">${st==='ok'?'Confirmed':st==='look'?'Needs a look':''}</i></li>`}).join('')}</ul>
   ${n&&!miss&&+new Date($('pWhen').value)<=Date.now()+9e5?'<button type="button" class="btn secondary" id="pOk">These are right</button>':''}
   ${r.noText&&!r.readable?'<button type="button" class="btn secondary" id="pAgain">Try reading it again</button>':''}
   <p class="note">Camera and animal are your picks. This check can't confirm those.</p>`}
-$('pCheck').addEventListener('click',e=>{if(e.target.id==='pOk'){pChk.okd=sig();keepPhoto();drawCheck()}else if(e.target.id==='pAgain'&&pUp){const f=pUp;startPhoto(f,{keep:true,small:true})}});
+$('pCheck').addEventListener('click',e=>{if(e.target.id==='pOk'){pChk.okd={sig:sig(),seen:pItems.filter(x=>x.state==='look').map(x=>x.k+x.note)};keepPhoto();drawCheck()}else if(e.target.id==='pAgain'&&pUp){const f=pUp;startPhoto(f,{keep:true,small:true})}});
 // weather for the photo's hour, used to check the temperature and saved with the entry
 let wxTimer=null;
 async function checkWeather(){const v=$('pWhen').value,t=v?+new Date(v):null,me=pCur;if(!t||t>Date.now()||(pWx&&pWx.t===t))return;

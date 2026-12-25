@@ -56,11 +56,12 @@ const okDate=(y,m,d)=>{const x=new Date(y,m-1,d);return y>=2010&&y<=2099&&x.getF
 function parseText(raw){const t=String(raw||'').replace(/[Oo]/g,'0').replace(/\s+/g,' ').trim(),out={text:t,date:null,time:null,f:null,c:null,dayFirst:false,h24:false};
  // Spypoint always prints two digits for the month, day and hour, so anything shorter means a digit was missed
  const dm=t.match(/(?:^|[^\d])(\d{2}) ?[\/\-] ?(\d{2}) ?[\/\-] ?(\d{4})/),iso=!dm&&t.match(/(?:^|[^\d])(\d{4}) ?[\/\-] ?(\d{2}) ?[\/\-] ?(\d{2})(?!\d)/);let at=0;
- if(dm){let m=+dm[1],d=+dm[2];const y=+dm[3];if(m>12&&d<=12){[m,d]=[d,m];out.dayFirst=true}if(okDate(y,m,d))out.date=[y,m,d];at=dm.index+dm[0].length}
+ if(dm){let m=+dm[1],d=+dm[2];const y=+dm[3];if(m>12&&d<=12){[m,d]=[d,m];out.dayFirst=true} // a camera set to day first, or a clipped first digit: never treated as certain
+  if(okDate(y,m,d))out.date=[y,m,d];at=dm.index+dm[0].length}
  else if(iso){const y=+iso[1],m=+iso[2],d=+iso[3];if(okDate(y,m,d))out.date=[y,m,d];at=iso.index+iso[0].length}
  const cut=[at,at,t.length];let rest=t.slice(at);
- const tm=rest.match(/(?:^|[^\d])(\d{2}) ?(:?) ?(\d{2})(?: ?:? ?(\d{2})(?!\d))? ?(?:([AP]) ?M?(?![A-Z]))?/);
- if(tm){let h=+tm[1];const mi=+tm[3],ap=tm[5];if(mi<60&&(ap?h>=1&&h<=12:h<24&&(tm[2]||tm[4]))){if(ap)h=h%12+(ap==='P'?12:0);out.time=[h,mi];out.h24=!ap;at+=tm.index+tm[0].length;cut[1]=at;rest=t.slice(at)}}
+ const tm=rest.match(/(?:^|[^\d])(\d{2}) ?(:?) ?(\d{2})(?:(?: ?: ?)?(\d{2})(?![\d°]))? ?(?:([AP]) ?M?(?![A-Z]))?/);
+ if(tm&&(dm||iso||tm[2])){let h=+tm[1];const mi=+tm[3],ap=tm[5];if(mi<60&&(ap?h>=1&&h<=12:h<24&&(tm[2]||tm[4]))){if(ap)h=h%12+(ap==='P'?12:0);out.time=[h,mi];out.h24=!ap;at+=tm.index+tm[0].length;cut[1]=at;rest=t.slice(at)}}
  const f=rest.match(/(-?) ?(\d{1,3}) ?° ?F/)||rest.match(/(-?) ?(\d{1,3}) ?F/),c=rest.match(/(-?) ?(\d{1,2}) ?° ?C/)||rest.match(/(-?) ?(\d{1,2}) ?C/);
  if(f)out.f=(f[1]?-1:1)*+f[2];if(c)out.c=(c[1]?-1:1)*+c[2];const last=[f,c].filter(Boolean).map(q=>at+q.index+q[0].length);if(last.length)cut[2]=Math.max(...last);
  out.cut=cut;return out}
@@ -103,9 +104,11 @@ function readShapes(g,W,H,bar){const h0=bar.b-bar.a+1,st=Math.max(1,h0/24),x1=Ma
  const {F,y,h}=best;for(const a of [-.5,0,.5])for(const b of [-.5,0,.5])tryAt(F,y+a*st,h+b*st);
  // the date, time and temperatures sit in the left 60% of the bar; the moon and the logo come after
  let xe=x0;for(const f of layout(v,W,bar.a+Math.round(h0*.25),bar.b)){if(f.x1<x0)continue;if(f.x0>W*.6&&xe>x0+h*6)break;xe=f.x1}
- const r=decode(sample(v,W,H,x0,Math.min(W,xe+Math.round(h*.4)),best.y,best.h),best.F);r.fitDate=best.fit;r.xe=xe;return r}
+ // letters that run into the edge of the picture may be cut off
+ let edge=0;for(let x=0;x<Math.max(2,h0*.2);x++)for(let y=bar.a+Math.round(h0*.3);y<=bar.b;y++)edge=Math.max(edge,v[y*W+x]);
+ const r=decode(sample(v,W,H,x0,Math.min(W,xe+Math.round(h*.4)),best.y,best.h),best.F);r.edge=edge>70;r.fitDate=best.fit;r.xe=xe;return r}
 function shapeParse(r){const p=parseText(r.text);const lead=(a,b)=>Math.min(9,...r.letters.filter(o=>o.i>=a&&o.i<b&&o.lead!=null).map(o=>o.lead));
- p.fit=r.fitDate;const cut=p.cut;p.dateLead=p.date?lead(0,cut[0]):0;p.timeLead=p.time?lead(cut[0],cut[1]):0;p.tempLead=lead(cut[1],cut[2]);
+ p.fit=r.fitDate;p.edge=r.edge;const cut=p.cut;p.dateLead=p.date?lead(0,cut[0]):0;p.timeLead=p.time?lead(cut[0],cut[1]):0;p.tempLead=lead(cut[1],cut[2]);
  // letters that make no sense where AM or PM belongs mean this isn't one of the known typefaces
  const tail=r.text.slice(cut[1]).split('°')[0];p.junk=!!p.time&&p.h24&&/[A-Z:\/]/.test(tail);return p}
 
@@ -127,11 +130,15 @@ function tone(b,W,H,top){const c=canvas(120,90),x=ctx(c);const y0=Math.max(0,top
 async function read(blob,{timeout=25000}={}){const b=await open(blob),[W,H]=size(b);if(!W||!H)throw new Error('photo');
  // work on a copy no wider than 2000: phones can't hold a full-size SD card photo on a canvas
  const s=Math.min(1,2000/W,4400/H),c=canvas(W*s,H*s);ctx(c).drawImage(b,0,0,c.width,c.height);
- const w=c.width,h=c.height,g=gray(c),bars=findBars(g,w,h).slice(0,5),res={found:false,readable:false,when:null,tempF:null,strip:null,how:null,log:[]};
+ const w=c.width,h=c.height;let g=gray(c),bars=findBars(g,w,h).slice(0,5);
+ // nothing found: try once more with the brightness evened out, for a dim or washed-out picture
+ if(!bars.length){const q=new Uint32Array(256);for(const v of g)q[v]++;let lo=0,hi=255,n=0;while(lo<120&&(n+=q[lo])<g.length*.01)lo++;n=0;while(hi>lo+40&&(n+=q[hi])<g.length*.002)hi--;if(lo>12||hi<200){g=g.map(v=>v<=lo?0:v>=hi?255:(v-lo)/(hi-lo)*255);bars=findBars(g,w,h).slice(0,5)}}
+ const res={found:false,readable:false,when:null,tempF:null,strip:null,how:null,log:[]};
  res.tone=tone(c,w,h,bars.length?bars[0].a:h);if(!bars.length)return res;
- let best=null;
+ let best=null;const full=[];
  for(const bar of bars){const r=readShapes(g,w,h,bar),p=shapeParse(r);res.log.push(['shapes',bar.a,+r.fitDate.toFixed(3),p.text,+p.dateLead.toFixed(2),+p.timeLead.toFixed(2)]);
-  if(p.junk)p.time=null;if((p.date||p.time)&&r.fitDate<.3){const q=(p.date?2:0)+(p.time?2:0)-r.fitDate;if(!best||q>best.q)best={bar,p,q,xe:r.xe};if(p.date&&p.time)break}}
+  if(p.junk)p.time=null;if((p.date||p.time)&&r.fitDate<.3){const q=(p.date?2:0)+(p.time?2:0)+(p.f!=null||p.c!=null?1:0)-r.fitDate;if(p.date&&p.time&&r.fitDate<.2)full.push(key(p.date)+key(p.time));if(!best||q>best.q)best={bar,p,q,xe:r.xe}}}
+ res.two=new Set(full).size>1;
  const sure=(p,l)=>!p.junk&&(p.fit<.08&&l>.04||p.fit<.17&&l>.12),clear=p=>p&&p.date&&p.time&&sure(p,p.dateLead)&&sure(p,p.timeLead);
  let reads=[],bar=best&&best.bar,p1=best&&best.p;
  // the text reader is a few MB, so it's only fetched when it's needed
@@ -148,10 +155,15 @@ async function read(blob,{timeout=25000}={}){const b=await open(blob),[W,H]=size
  // put the two readers together, one detail at a time
  const D=tally(reads,'date'),T=tally(reads,'time'),F=tally(reads,'f'),C=tally(reads,'c'),good=clear(p1),same=(a,b)=>a!=null&&key(a)===key(b);
  // when they differ, the letter shapes win on a Spypoint typeface, and the text reader wins on anything else
- const known=p1&&p1.fit<.07,pick=(mine,t)=>mine==null?t.v:t.v==null||known||t.n<2?mine:t.v,date=pick(p1&&p1.date,D),time=pick(p1&&p1.time,T);
+ let date,time;const known=p1&&p1.fit<.07,pick=(mine,t)=>mine==null?t.v:t.v==null||known||t.n<2?mine:t.v;
+ date=pick(p1&&p1.date,D);time=pick(p1&&p1.time,T);
+ // a clipped first digit gives months like 18: better blank than a guess
+ if(p1&&p1.edge&&(p1.dayFirst||reads.some(r=>r.dayFirst)))date=null;
  const agree=(k,v)=>!!p1&&p1.fit<.3&&same(v,p1[k])&&reads.some(r=>same(r[k],v));
  res.dateOk=!!date&&(good||agree('date',date));res.timeOk=!!time&&(good||agree('time',time));
- res.dayFirst=!!(p1&&p1.dayFirst)||reads.some(r=>r.dayFirst);res.how=good?'shapes':reads.length?(p1&&(p1.date||p1.time)?'both':'text'):'shapes only';
+ // some things are never certain, however clear the letters are
+ res.cut=!!(p1&&p1.edge);res.noAp=!!time&&time[0]>=1&&time[0]<=12&&!(p1&&key(p1.time)===key(time)&&!p1.h24)&&!reads.some(r=>key(r.time)===key(time)&&!r.h24);
+ res.dayFirst=!!(p1&&p1.dayFirst)||reads.some(r=>r.dayFirst);if(res.dayFirst||res.cut||res.two)res.dateOk=false;if(res.noAp||res.two)res.timeOk=false;res.how=good?'shapes':reads.length?(p1&&(p1.date||p1.time)?'both':'text'):'shapes only';
  let t=p1&&(p1.f!=null||p1.c!=null)?temps(p1.f,p1.c):{f:null,ok:false};const t2=temps(F.v,C.v);
  if(!t.ok&&t2.ok)t=t2;else if(!t.ok&&t.f==null)t=t2;
  const two=t.f!=null&&t2.f===t.f&&!!p1&&(p1.f===t.f||t2.ok&&p1.c!=null&&Math.abs(p1.c)===Math.abs(C.v));
@@ -165,13 +177,14 @@ const PHONE=/apple|samsung|google|motorola|oneplus|xiaomi|huawei/i;
 function check({read:r,when,tempF,exifWhen,exifMake,sun,wx,now=Date.now()}){r=r||{};const out=[],t=when?+when:null,H=36e5,d=when||null;
  const own=!!(exifWhen&&exifMake&&!PHONE.test(exifMake)),file=t!=null&&own&&Math.abs(+exifWhen-t)<=2*6e4;
  const sameDate=!!(d&&r.date&&r.date[0]===d.getFullYear()&&r.date[1]===d.getMonth()+1&&r.date[2]===d.getDate()),sameTime=!!(d&&r.time&&r.time[0]===d.getHours()&&r.time[1]===d.getMinutes());
- const add=(k,state,note)=>out.push({k,state,note}),HARD='Hard to read. Compare it with the bar.',DIFF='Different from the bar.',FILE='From the photo file, not the bar. Compare it with the photo.',BOTH='Matches the bar and the photo file.';
+ const add=(k,state,note)=>out.push({k,state,note}),HARD='Hard to read. Compare it with the bar.',TWO='This picture has more than one info bar. Is this the right one?',
+  dHard=r.two?TWO:r.cut?'The left edge of the bar looks cut off. Check the month.':r.dayFirst?'The month and day may be swapped. Check them.':HARD,tHard=r.two?TWO:r.noAp?'No AM or PM on the bar. Is this right?':HARD,DIFF='Different from the bar.',FILE='From the photo file, not the bar. Compare it with the photo.',BOTH='Matches the bar and the photo file.';
  // date
  if(t==null)add('Date','none',!r.found?"Couldn't find the info bar. Set it from the photo.":r.date?`The bar says ${r.date[1]}/${r.date[2]}/${r.date[0]}.`:"Couldn't read it. Set it from the bar above.");
  else if(t>now+15*6e4)add('Date','look',"That's in the future.");
  else if(exifWhen&&t>+exifWhen+2*H)add('Date','look',"That's after this picture was saved to the phone.");
  else if(now-t>400*24*H)add('Date','look',"That's more than a year ago.");
- else if(sameDate)add('Date',r.dateOk||file?'ok':'look',file?BOTH:r.dateOk?'Clear on the bar.':HARD);
+ else if(sameDate)add('Date',r.dateOk||file?'ok':'look',file?BOTH:r.dateOk?'Clear on the bar.':dHard);
  else if(r.date&&r.dateOk)add('Date','look',DIFF);
  else if(file)add('Date','look',FILE);
  else add('Date','mine','You set this one.');
@@ -180,7 +193,7 @@ function check({read:r,when,tempF,exifWhen,exifMake,sun,wx,now=Date.now()}){r=r|
  if(t==null)add('Time','none',r.time?'The bar shows a time, but the date is unclear.':r.found?"Couldn't read it. Set it from the bar above.":'Set it from the photo.');
  else if(r.tone==='gray'&&up!=null&&up>75)add('Time','look','This is a gray night photo, but that time is full daylight. AM or PM?');
  else if(r.tone==='color'&&up!=null&&up<-75)add('Time','look','This is a daylight photo, but that time is dark. AM or PM?');
- else if(sameTime)add('Time',r.timeOk||file?'ok':'look',file?BOTH:r.timeOk?(lit&&up!=null?'Clear on the bar, and fits the light in the photo.':'Clear on the bar.'):HARD);
+ else if(sameTime)add('Time',r.timeOk||file?'ok':'look',file?BOTH:r.timeOk?(lit&&up!=null?'Clear on the bar, and fits the light in the photo.':'Clear on the bar.'):tHard);
  else if(r.time&&r.timeOk)add('Time','look',DIFF);
  else if(file)add('Time','look',FILE);
  else add('Time','mine','You set this one.');
