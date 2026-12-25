@@ -79,6 +79,7 @@ async function weather(t){const ud=x=>new Date(x).toISOString().slice(0,10),age=
 const wxLine=w=>!w?'Weather not filled in yet':[w.tempF!=null?w.tempF+'°F':'',w.windFrom?`wind ${w.windFrom} ${w.windMph} mph`:'',w.cloudPct!=null?w.cloudPct+'% cloud':'',w.precipIn?w.precipIn+' in rain':'',w.snowIn?w.snowIn+' in snow':'',w.pressureInHg?w.pressureInHg.toFixed(2)+' inHg '+(w.pressureTrend||'').toLowerCase():''].filter(Boolean).join(', ');
 
 // shared "what you saw" fields
+if(!$('pTempF'))$('pWhen').closest('label').insertAdjacentHTML('afterend','<label class="field">Temperature on photo (°F)<input id="pTempF" type="number" step="1" placeholder="Optional"></label>');
 const seenHTML=p=>`<label class="field">Animal<select id="${p}Animal"></select></label><label class="field">How many<select id="${p}Count"></select></label>
  <label class="field">Animal name<select id="${p}Name"></select><input id="${p}NewName" maxlength="30" placeholder="New animal name" hidden></label>
  <label class="field">What they were doing<select id="${p}Behavior"></select></label><label class="field">Heading<select id="${p}Travel"></select></label>`;
@@ -96,7 +97,7 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 
 // unsaved form input is kept on the phone, so leaving the app or closing it loses nothing
 const DRAFT={sit:['sHunter','sStand','sWhen','sWind','sNone','sAnimal','sCount','sName','sNewName','sBehavior','sTravel','sNote'],
- photo:['pCamera','pWhen','pAnimal','pCount','pName','pNewName','pBehavior','pTravel','pNote'],
+ photo:['pCamera','pWhen','pTempF','pAnimal','pCount','pName','pNewName','pBehavior','pTravel','pNote'],
  plot:['plPlot','plCrop','plDate','plNote'],hist:['fWhere','fAnimal','fName'],
  note:['pnNote'],task:['tkId','tkTitle','tkDate','tkType','tkWhere']};
 const FORM_OF={sf:'sit',pf:'photo',plf:'plot',pnf:'note',tkf:'task'};
@@ -110,39 +111,65 @@ const clearDraft=k=>ls.del('draft.'+k);
 for(const [f,k] of Object.entries(FORM_OF)){$(f).addEventListener('input',()=>saveDraft(k));$(f).addEventListener('change',()=>saveDraft(k))}
 
 // photo entry
-// read the date, time and temperature printed on the Spypoint info bar
-let ocrLib=null;const loadOcr=()=>ocrLib||(ocrLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=rej;document.head.appendChild(sc)}));
-function stripCanvas(b){const W=b.width,H=b.height,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(b,0,0);const d=x.getImageData(0,0,W,H).data;
- const row=y=>{let s=0,n=0;for(let i=y*W*4,e=i+W*4;i<e;i+=4){const v=(d[i]+d[i+1]+d[i+2])/3;s+=v;if(v>170)n++}return{m:s/W,n}};
- let y=H-1;while(y>H*.6&&row(y).n<3)y--;const bot=y;while(y>H*.6&&row(y).m<95)y--;const top=Math.max(0,y-2),h=Math.min(H,bot+4)-top;if(h<8||h>H*.2)return null;
- const o=document.createElement('canvas');o.width=W*3;o.height=h*3;const ox=o.getContext('2d');ox.imageSmoothingEnabled=true;ox.drawImage(c,0,top,W,h,0,0,o.width,o.height);
- const im=ox.getImageData(0,0,o.width,o.height),p=im.data;for(let i=0;i<p.length;i+=4){const v=(p[i]+p[i+1]+p[i+2])/3>150?0:255;p[i]=p[i+1]=p[i+2]=v}ox.putImageData(im,0,0);return o}
-function parseStrip(txt){const t=txt.replace(/\s+/g,' '),dm=t.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/),tm2=t.match(/(\d{1,2})[:.]?(\d{2})\s*([AP])\.?\s*M/i),tf=t.match(/(-?\d{1,3})\s*°?\s*F\b/);
- if(!dm||!tm2)return null;let hh=+tm2[1]%12;if(/p/i.test(tm2[3]))hh+=12;const d=new Date(+dm[3],+dm[1]-1,+dm[2],hh,+tm2[2]);if(isNaN(d)||+tm2[2]>59)return null;return{when:d,tempF:tf?+tf[1]:null}}
-let pCur=null,pUp=null,pType='image/jpeg',pTemp=null,pUrl=null;
+// reader.js reads the info bar and checks it. Every photo gets a check before it can be saved.
+// On weak signal a phone can pair this file with an older saved page, so anything the page lacks is added here.
+if(!$('pCheck')){const el=document.createElement('section');el.id='pCheck';el.className='card check';el.hidden=true;$('pPrev').insertAdjacentElement('afterend',el)}
+let PR=window.PhotoReader;
+const needReader=()=>PR?Promise.resolve(PR):new Promise(res=>{const sc=document.createElement('script');sc.src='reader.js';sc.onload=()=>res(PR=window.PhotoReader);sc.onerror=()=>{sc.remove();res(null)};document.head.appendChild(sc)});
+let pCur=null,pUp=null,pType='image/jpeg',pUrl=null,pBusy=false,pChk=null,pItems=[],pWx=null;
 function showPhoto(blob){if(pUrl)URL.revokeObjectURL(pUrl);pUrl=blob?URL.createObjectURL(blob):null;$('pPrev').hidden=!blob;$('pPrev').innerHTML=blob?`<img alt="Selected photo" src="${pUrl}">`:'';$('pPickText').textContent=blob?'Choose a different photo':'Choose photo from library'}
-function clearPhoto(){pCur=pUp=null;pTemp=null;pType='image/jpeg';showPhoto(null);$('pFile').value='';$('pWhenHint').textContent='';idb.del('photoDraft')}
-$('pFile').addEventListener('change',async()=>{const f=$('pFile').files[0];if(!f)return;const me={};pCur=me;pUp=f;pType=f.type||'image/jpeg';pTemp=null;showPhoto(f);
- $('pWhen').value='';$('pWhenHint').textContent='Reading the time on the photo…';idb.set('photoDraft',{blob:f,type:pType,tempF:null,hint:''});
- let bmp=null,strip=null;try{bmp=await createImageBitmap(f)}catch(e){}
- if(bmp){try{const s=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const small=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(small&&pCur===me){pUp=small;pType='image/jpeg'}}catch(e){}
-  try{const sc=stripCanvas(bmp);if(sc){const T=await loadOcr(),r=await T.recognize(sc,'eng',{tessedit_pageseg_mode:'7'});strip=parseStrip(r.data.text||'')}}catch(e){strip=null}}
- if(pCur!==me)return;
- let hint;
- if(strip){$('pWhen').value=localInput(strip.when);pTemp=strip.tempF;hint=`Read from the photo's info bar${strip.tempF!=null?`, camera showed ${strip.tempF}°F`:''}. Check the time before saving.`}
- else{let when=null,make=null;try{const x=await exifr.parse(f,['DateTimeOriginal','Make']);when=x&&x.DateTimeOriginal;make=x&&x.Make}catch(e){}
-  if(pCur!==me)return;
-  if(make&&when&&!isNaN(new Date(when))){$('pWhen').value=localInput(new Date(when));hint='Time read from the photo file. Check it before saving.'}
-  else hint="Couldn't read the time on this photo. Set it from the date and time printed along the bottom."}
- $('pWhenHint').textContent=hint;saveDraft('photo');idb.set('photoDraft',{blob:pUp,type:pType,tempF:pTemp,hint})});
-async function restorePhoto(){const d=await idb.get('photoDraft');if(!d||!d.blob||pUp)return;pUp=d.blob;pType=d.type||'image/jpeg';pTemp=d.tempF??null;pCur={};showPhoto(d.blob);$('pWhenHint').textContent=d.hint||'';unfinished()}
-$('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pUp){toast('Pick a photo first');return}if(!$('pWhen').value){toast('Set the time on the photo');return}if(!$('pCamera').value){toast('Pick a camera');return}
+function clearPhoto(){pCur=pUp=null;pType='image/jpeg';pBusy=false;pChk=null;pWx=null;pItems=[];showPhoto(null);$('pFile').value='';drawCheck();idb.del('photoDraft')}
+const keepPhoto=()=>pUp&&idb.set('photoDraft',{blob:pUp,type:pType,chk:pChk});
+const pTempVal=()=>{const v=$('pTempF').value.trim();return v===''||!isFinite(+v)?null:Math.round(+v)};
+// what the checker has to go on, for the details as they stand now
+function runCheck(){if(!pChk||!PR){pItems=[];return drawCheck()}
+ const v=$('pWhen').value,when=v?new Date(v):null,t=when?+when:null;let sun=null;
+ if(t){const d=new Date(t),x=A.at(new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime(),land.lat,land.lng);sun={rise:x.sunrise,set:x.sunset}}
+ pItems=PR.check({read:pChk.read,when,tempF:pTempVal(),exifWhen:pChk.exifWhen,exifMake:pChk.exifMake,sun,wx:pWx&&pWx.t===t?pWx.w:null});drawCheck()}
+const sig=()=>[$('pWhen').value,$('pTempF').value.trim()].join('|');
+const doubts=()=>pChk&&pChk.okd===sig()?[]:pItems.filter(x=>x.state==='look');
+function drawCheck(){const el=$('pCheck');if(!el)return;el.hidden=!pUp||(!pBusy&&!pChk);if(el.hidden){el.innerHTML='';return}
+ if(pBusy){el.className='card check';el.innerHTML='<header><h2>Photo check</h2><span class="pill">Checking…</span></header><p class="sub">Reading the info bar along the bottom.</p>';return}
+ const r=pChk.read||{},n=doubts().length,miss=!$('pWhen').value,done=pChk.okd===sig()&&pItems.some(x=>x.state==='look');
+ const val={Date:$('pWhen').value?new Date($('pWhen').value).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'Not set',Time:$('pWhen').value?tm($('pWhen').value):'Not set',Temperature:pTempVal()==null?'Not set':pTempVal()+'°F'};
+ const mine=pItems.slice(0,2).some(x=>x.state==='mine'),pill=miss?['Needs the date and time','warn']:n?[n===1?'1 to check':n+' to check','warn']:done?['You confirmed it','good']:mine?['Set by you','']:['Confirmed','good'];
+ el.className='card check'+(miss||n?' look':'');
+ el.innerHTML=`<header><h2>Photo check</h2><span class="pill ${pill[1]}">${pill[0]}</span></header>
+  ${r.strip?`<img class="strip" alt="Close-up of the info bar" src="${r.strip}">`:''}
+  <ul>${pItems.map(x=>{const st=x.state==='look'&&done?'ok':x.state;return `<li class="s-${st}"><span class="mk" aria-hidden="true">${st==='ok'?'✓':st==='look'?'!':st==='mine'?'•':'–'}</span><div><b>${esc(x.k)}: ${esc(val[x.k])}</b>${x.note?`<small>${esc(done&&x.state==='look'?'You confirmed this one.':x.note)}</small>`:''}</div><i class="sr">${st==='ok'?'Confirmed':st==='look'?'Needs a look':''}</i></li>`}).join('')}</ul>
+  ${n&&!miss&&+new Date($('pWhen').value)<=Date.now()+9e5?'<button type="button" class="btn secondary" id="pOk">These are right</button>':''}
+  ${r.noText&&!r.readable?'<button type="button" class="btn secondary" id="pAgain">Try reading it again</button>':''}
+  <p class="note">Camera and animal are your picks. This check can't confirm those.</p>`}
+$('pCheck').addEventListener('click',e=>{if(e.target.id==='pOk'){pChk.okd=sig();keepPhoto();drawCheck()}else if(e.target.id==='pAgain'&&pUp){const f=pUp;startPhoto(f,{keep:true,small:true})}});
+// weather for the photo's hour, used to check the temperature and saved with the entry
+let wxTimer=null;
+async function checkWeather(){const v=$('pWhen').value,t=v?+new Date(v):null,me=pCur;if(!t||t>Date.now()||(pWx&&pWx.t===t))return;
+ try{const w=await weather(t);if(pCur!==me||+new Date($('pWhen').value)!==t)return;pWx={t,w};runCheck()}catch(e){}}
+for(const id of ['pWhen','pTempF'])$(id).addEventListener('input',()=>{if(!pChk){if(pBusy)pTouched[id]=true;return}if(id==='pWhen')pChk.typed.when=true;runCheck();keepPhoto();clearTimeout(wxTimer);wxTimer=setTimeout(checkWeather,900)});
+let pTouched={};
+async function startPhoto(f,{keep=false,small:isSmall=false}={}){const me={};pCur=me;pUp=f;pType=f.type||'image/jpeg';pBusy=true;pChk=null;pWx=null;pItems=[];pTouched={};showPhoto(f);
+ const typed=keep&&!!$('pWhen').value;if(!typed){$('pWhen').value='';$('pTempF').value=''}
+ drawCheck();idb.set('photoDraft',{blob:f,type:pType,chk:null});
+ let read={},x=null;
+ const small=(async()=>{try{const b=await(PR?PR.open(f):createImageBitmap(f)),w=b.width||b.naturalWidth,h=b.height||b.naturalHeight,s=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.82))}catch(e){return null}});
+ try{read=await needReader()?await PR.read(f):{noText:true}}catch(e){console.warn('photo read',e);read={noText:true}}
+ try{x=await exifr.parse(f,['DateTimeOriginal','Make'])}catch(e){}
+ const sm=isSmall?null:await small();
+ if(pCur!==me)return;if(sm){pUp=sm;pType='image/jpeg'}
+ delete read.log;const ew=x&&x.DateTimeOriginal?new Date(x.DateTimeOriginal):null;
+ pChk={read,exifWhen:ew&&!isNaN(ew)?ew:null,exifMake:x&&x.Make||'',typed:{when:!!(typed||pTouched.pWhen)},okd:null};pBusy=false;
+ if(!$('pWhen').value||!pChk.typed.when){const own=pChk.exifWhen&&pChk.exifMake&&PR&&!PR.PHONE.test(pChk.exifMake),w=read.when||(own?pChk.exifWhen:null);if(w)$('pWhen').value=localInput(w)}
+ if($('pTempF').value===''&&!pTouched.pTempF&&read.tempF!=null)$('pTempF').value=read.tempF;
+ runCheck();saveDraft('photo');keepPhoto();checkWeather()}
+$('pFile').addEventListener('change',()=>{const f=$('pFile').files[0];if(f)startPhoto(f)});
+async function restorePhoto(){const d=await idb.get('photoDraft');if(!d||!d.blob||pUp)return;if(!d.chk){startPhoto(d.blob,{keep:true});return}pUp=d.blob;pType=d.type||'image/jpeg';pCur={};pChk=d.chk;showPhoto(d.blob);runCheck();unfinished();checkWeather()}
+$('pf').addEventListener('submit',async e=>{e.preventDefault();if(!pUp){toast('Pick a photo first');return}if(pBusy){toast('Still checking the photo, one moment');return}if(!$('pWhen').value){toast('Set the time on the photo');$('pWhen').focus();return}if(+new Date($('pWhen').value)>Date.now()+9e5){toast("That date is in the future");$('pWhen').focus();return}runCheck();if(doubts().length){toast('Check the marked details first');$('pCheck').scrollIntoView({behavior:'smooth',block:'center'});return}if(!$('pCamera').value){toast('Pick a camera');return}
  const S=seen('p');if(S.isNew&&!S.name){toast('Type the new name first');return}
  const go=$('pGo');go.disabled=true;go.textContent='Saving…';
  try{const t=+new Date($('pWhen').value),id=uuid(),path=`${new Date(t).getFullYear()}/${id}.jpg`;
   const up=await sb.storage.from('photos').upload(path,pUp,{contentType:pType});if(up.error)throw up.error;
-  let w=null;try{w=await weather(t)}catch(err){}
-  const row={id,kind:'photo',t:new Date(t).toISOString(),camera:$('pCamera').value,animal:S.animal,count:S.count,name:S.name,behavior:S.behavior,travel:S.travel,note:$('pNote').value.trim().slice(0,140)||null,photo_path:path,camera_temp_f:pTemp,weather:w,...skyFor(t)};
+  let w=pWx&&pWx.t===t?pWx.w:null;if(!w)try{w=await weather(t)}catch(err){}
+  const row={id,kind:'photo',t:new Date(t).toISOString(),camera:$('pCamera').value,animal:S.animal,count:S.count,name:S.name,behavior:S.behavior,travel:S.travel,note:$('pNote').value.trim().slice(0,140)||null,photo_path:path,camera_temp_f:pTempVal(),weather:w,...skyFor(t)};
   const ins=await sb.from('entries').insert(row);if(ins.error)throw ins.error;if(S.isNew)await addName(S.name);
   $('pSaved').innerHTML=`<span class="ok">Saved.</span> ${esc(wxLine(w))}.`;toast('Photo saved');
   const cam=$('pCamera').value;$('pf').reset();$('pCamera').value=cam;clearPhoto();syncNew('p');clearDraft('photo');await loadAll()}

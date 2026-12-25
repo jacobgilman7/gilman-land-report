@@ -146,10 +146,12 @@
   <label class="photo-pick" id="pPick"><input id="pFile" type="file" accept="image/*">
    <svg class="i accent"><use href="#i-photo"/></svg><b id="pPickText">Choose photo from library</b><small>Tap to pick an SD card or phone photo</small></label>
   <div class="photo" id="pPrev" hidden></div>
-  <p class="note" id="pWhenHint"></p>
+  <section class="card check" id="pCheck" aria-live="polite" hidden></section>
+  <p id="pWhenHint" hidden></p>
   <div class="group">
    <label class="field">Camera location<select id="pCamera"></select></label>
    <label class="field">Date &amp; time taken<input id="pWhen" type="datetime-local"></label>
+   <label class="field">Temperature on photo (°F)<input id="pTempF" type="number" step="1" placeholder="Optional"></label>
   </div>
   <h2 class="ghead">What you saw</h2>
   <div class="group" id="pSeen"></div>
@@ -305,5 +307,6 @@
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
 <script src="config.js"></script>
 <script src="astro.js"></script>
+<script src="reader.js"></script>
 <script src="app.js"></script>
 </body></html>

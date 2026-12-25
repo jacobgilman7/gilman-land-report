@@ -107,6 +107,23 @@ input[role=switch]:checked{background:var(--btn)}input[role=switch]:checked::aft
 .link.center{display:block;margin:8px auto 0}
 .rm{flex:none;border:0;background:none;color:var(--red);font-size:15px;min-height:44px;cursor:pointer;padding:0 0 0 8px;white-space:nowrap}
 
+/* photo check */
+.check{margin-top:16px!important}
+.check header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.check h2{font-size:17px;font-weight:600}
+.check .pill{min-height:28px;padding:0 12px;background:var(--card3);color:var(--on2);white-space:nowrap}
+.check .pill.good{color:var(--green)}.check .pill.warn{color:var(--accent);border-color:var(--accent)}
+.check.look{border-color:#f5ba9280}
+.check .strip{display:block;width:100%;margin-top:12px;border-radius:var(--r-sm);border:1px solid var(--line);background:#000}
+.check ul{list-style:none;margin:8px 0 0;padding:0}
+.check li{display:flex;gap:12px;padding:10px 0;font-size:17px}
+.check li+li{border-top:1px solid var(--line2)}
+.check li b{font-weight:600;font-variant-numeric:tabular-nums}
+.check li small{display:block;margin-top:2px;font-size:14px;color:var(--on2)}
+.check .mk{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--card3);color:var(--on2);font-size:14px;font-weight:700}
+.check li.s-ok .mk{background:#a9d3a026;color:var(--green)}.check li.s-look .mk{background:var(--accent);color:#2b1a10}
+.check .btn{margin-top:12px}
+
 /* rows (entry detail) */
 .rows{display:grid}
 .row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:8px 0}
